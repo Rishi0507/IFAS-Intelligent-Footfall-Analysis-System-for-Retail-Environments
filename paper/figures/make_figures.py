@@ -419,28 +419,114 @@ def rq1(results=RESULTS, out=OUT):
     plt.close(fig)
 
 
+def _rq2_series(row):
+    """(name, mean, sd) per point of one RQ2 condition, from the rows that
+    src/research/rq2.py aggregate writes: the clean test split, the mean over
+    the degraded cells, and each evaluation pack."""
+    out = []
+    clean = row.get("test", {}).get("clean")
+    if clean:
+        out.append(("clean", clean["balanced_accuracy_mean"], clean["balanced_accuracy_sd"]))
+    deg = row.get("degraded_mean")
+    if deg:
+        out.append(("degraded", deg["balanced_accuracy_mean"], deg["balanced_accuracy_sd"]))
+    for name, pack in sorted(row.get("packs", {}).items()):
+        out.append((name, pack["balanced_accuracy_mean"], pack["balanced_accuracy_sd"]))
+    return out
+
+
 def rq2(results=RESULTS, out=OUT):
+    """Gender balanced accuracy per RQ2 training condition, mean and sd over
+    seeds. Returns the number of points drawn (None when there are no results),
+    so a change in the results format cannot leave the figure silently empty."""
     doc = _results("rq2_adaptation.json", results)
     if not doc:
-        return
+        return None
     rows = doc["rows"]
-    metrics = [("peta_test_accuracy", "PETA test", PICK), ("retail_person_accuracy", "Retail, per person", WARM)]
+    names = list(dict.fromkeys(n for r in rows for n, _, _ in _rq2_series(r)))
+    labels = {"clean": "PETA test", "degraded": "PETA test, degraded"}
+    colours = dict(zip(names, [PICK, WARM, GREY, INK]))
     fig, ax = plt.subplots(figsize=(3.45, 2.0))
     fig.subplots_adjust(left=0.16, right=0.98, top=0.9, bottom=0.3)
-    x = np.arange(len(rows))
-    for k, (m, label, colour) in enumerate(metrics):
-        off = (k - 0.5) * 0.24
-        for i, r in enumerate(rows):
-            if m not in r:
-                continue
-            ax.errorbar([i + off], [r[m]["mean"]], yerr=[[r[m]["sd"] or 0]], fmt="o", ms=4.6,
-                        color=colour, elinewidth=0.9, capsize=2, label=label if i == 0 else None)
-            ax.plot([i + off] * len(r[m]["values"]), r[m]["values"], ".", ms=2.5, color=colour, alpha=0.5)
-    ax.set_xticks(x, [r["condition"] for r in rows], rotation=20, fontsize=6.6)
-    ax.set_ylabel("Gender accuracy")
+    drawn, shown = 0, set()
+    for i, r in enumerate(rows):
+        for name, m, sd in _rq2_series(r):
+            k = names.index(name)
+            off = (k - (len(names) - 1) / 2) * 0.2
+            ax.errorbar([i + off], [m], yerr=[[sd or 0]], fmt="o", ms=4.6, color=colours.get(name, INK),
+                        elinewidth=0.9, capsize=2, label=None if name in shown else labels.get(name, name))
+            shown.add(name)
+            drawn += 1
+    ax.set_xticks(np.arange(len(rows)), [r["condition"] for r in rows], rotation=20, fontsize=6.6)
+    ax.set_ylabel("Gender balanced accuracy")
     ax.legend(loc="lower right", frameon=False, fontsize=6.6)
     fig.savefig(out / "rq2_adaptation.pdf")
     plt.close(fig)
+    return drawn
+
+
+def rq1_numbers(results=RESULTS, out=OUT):
+    r"""paper/figures/rq1_numbers.tex: every RQ1 number the text quotes, as
+    \rqone{key}, from rq1_gap.json and stage1_training_data_check.json. Keys are
+    <domain>/<condition>/<model>/<measure>, e.g. peta/clean/gender-stage1/bal:
+    the results hold one row per model, and the model tags (eval_frames.py
+    --gender-name, --age-name) name the task. Missing numbers print as ??."""
+    lines = ["% Written by make_figures.py from results/rq1_gap.json and",
+             "% stage1_training_data_check.json. Do not edit."]
+
+    def put(key, val):
+        lines.append(f"\\expandafter\\def\\csname rq1/{key}\\endcsname{{{val}}}")
+
+    doc = _results("rq1_gap.json", results)
+    for r in (doc or {}).get("rows", []):
+        if "task" not in r:
+            continue                                   # spectrum rows
+        key = f"{r['domain']}/{r['condition']}/{r['model']}"
+        for name, measure in (("acc", "accuracy"), ("bal", "balanced_accuracy")):
+            c = r.get(measure)
+            if c:
+                put(f"{key}/{name}", f"{c['value']:.3f} [{c['lo']:.3f}, {c['hi']:.3f}]")
+                put(f"{key}/{name}-value", f"{c['value']:.3f}")
+        if r.get("n_crops") is not None:
+            put(f"{key}/n", f"{r['n_crops']:,}")
+        if isinstance(r.get("mA"), dict) and r["mA"].get("mean") is not None:
+            put(f"{key}/mA", f"{r['mA']['mean']:.3f}")
+        if r.get("off_by_one") is not None:
+            put(f"{key}/offbyone", f"{100 * r['off_by_one']:.1f}")
+        if r.get("hf_auc_correct") is not None:
+            put(f"{key}/hfauc", f"{r['hf_auc_correct']:.3f}")
+    check = _results("stage1_training_data_check.json", results)
+    for r in (check or {}).get("rows", []):
+        sample = "cuhk" if r["sample"] == "CUHK" else "others"
+        put(f"stage1/{sample}/acc", f"{100 * r['accuracy']:.0f}")
+        put(f"stage1/{sample}/n", r["n"])
+    (out / "rq1_numbers.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def rq2_numbers(results=RESULTS, out=OUT):
+    r"""paper/figures/rq2_numbers.tex: every RQ2 training-condition number the
+    text quotes, as \rqtwo{key}, from rq2_adaptation.json (src/research/rq2.py
+    aggregate). Keys are <condition>/<measure>, e.g. fda/clean. Until the runs
+    exist the file holds only this header and every number prints as ??."""
+    lines = ["% Written by make_figures.py from results/rq2_adaptation.json. Do not edit."]
+    doc = _results("rq2_adaptation.json", results)
+    if doc:
+        def put(key, val):
+            lines.append(f"\\expandafter\\def\\csname rq2/{key}\\endcsname{{{val}}}")
+
+        put("runs", doc["meta"]["runs"])
+        for r in doc["rows"]:
+            c = r["condition"]
+            put(f"{c}/seeds", len(r["seeds"]))
+            for name, m, sd in _rq2_series(r):
+                put(f"{c}/{name}", f"{m:.3f} $\\pm$ {sd:.3f}")
+                put(f"{c}/{name}-value", f"{m:.3f}")
+            vs = r.get("vs_baseline") or []
+            if vs:
+                diff = sum(v["clean_diff"] for v in vs) / len(vs)
+                put(f"{c}/diff", f"{round(diff, 3) + 0.0:+.3f}")            # + 0.0: no "-0.000"
+                put(f"{c}/sig", f"{sum(v['mcnemar']['p'] < 0.05 for v in vs)} of {len(vs)}")
+    (out / "rq2_numbers.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def rq3(results=RESULTS, out=OUT):
@@ -756,7 +842,9 @@ if __name__ == "__main__":
     age_test()
     runtime()
     rq1()
+    rq1_numbers()
     rq2()
+    rq2_numbers()
     rq3()
     rq3_numbers()
     rq4()

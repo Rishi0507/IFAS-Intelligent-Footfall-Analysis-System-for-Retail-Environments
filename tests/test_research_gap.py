@@ -261,15 +261,16 @@ def test_experiment_figures_draw_from_results_files(tmp_path):
     mf = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mf)
     ci = {"value": 0.8, "lo": 0.75, "hi": 0.85, "n": 10}
-    rq1_rows = [{"domain": d, "condition": c, "task": t, "model": "m", "accuracy": ci, "balanced_accuracy": ci}
+    rq1_rows = [{"domain": d, "condition": c, "task": t, "model": f"{t}-m", "accuracy": ci, "balanced_accuracy": ci}
                 for d, c in (("peta", "clean"), ("retail", "clean"), ("peta-degraded", "clean"),
                              ("peta-degraded", "downscale@16"))
                 for t in ("gender", "age")]
     rq1_rows += [{"domain": d, "condition": "clean",
                   "spectrum": {"freqs": [0.1, 0.3], "log_power": [2.0, 0.5], "n": 5}} for d in ("peta", "retail")]
-    stat = lambda v: {"mean": v, "sd": 0.01, "values": [v - 0.01, v, v + 0.01]}
-    rq2_rows = [{"condition": c, "seeds": [1, 2, 3], "peta_test_accuracy": stat(0.9),
-                 "retail_person_accuracy": stat(0.7)} for c in ("baseline", "fda")]
+    stat = lambda v: {"balanced_accuracy_mean": v, "balanced_accuracy_sd": 0.01}      # rq2.aggregate's rows
+    rq2_rows = [{"condition": c, "seeds": [1, 2, 3], "test": {"clean": stat(0.9), "gaussian:2.0": stat(0.8)},
+                 "degraded_mean": {**stat(0.8), "cells": 1}, "packs": {"retail": stat(0.7)}}
+                for c in ("baseline", "fda")]
     strategies = [{"strategy": s, "accuracy": ci} for s in ("single", "majority", "mean", "confidence", "quality")]
     rq3_rows = [{"task": t, "strategies": strategies,
                  "by_k": [{"k": k, "majority": 0.7, "mean": 0.71, "confidence": 0.72, "quality": 0.75}
@@ -280,9 +281,13 @@ def test_experiment_figures_draw_from_results_files(tmp_path):
     out = tmp_path / "figs"
     out.mkdir()
     mf.rq1(tmp_path, out)
-    mf.rq2(tmp_path, out)
+    assert mf.rq2(tmp_path, out) == 6                      # 2 conditions x (clean, degraded, retail)
     mf.rq3(tmp_path, out)
     assert {p.name for p in out.iterdir()} == {"rq1_gap.pdf", "rq2_adaptation.pdf", "rq3_pooling.pdf"}
+    mf.rq1_numbers(tmp_path, out)
+    rq1_tex = (out / "rq1_numbers.tex").read_text(encoding="utf-8")
+    assert r"\csname rq1/peta/clean/gender-m/bal\endcsname{0.800 [0.750, 0.850]}" in rq1_tex
+    assert r"\csname rq1/peta-degraded/downscale@16/age-m/acc-value\endcsname{0.800}" in rq1_tex
     empty = tmp_path / "none"
     empty.mkdir()
     mf.rq1(empty, empty)                                   # no results yet: skipped, no error

@@ -1,0 +1,696 @@
+% Appendix: the released system's design and training studies, moved here
+% from the system paper when it was reorganised by research question (task S3).
+% It sits after the references, outside the 8 pages; cut it or move it to
+% supplementary material as the venue requires. The text describes the system
+% as first released, not the current defaults of Section III.
+
+\appendices
+
+\section{The Released System}
+\label{app:system}
+This appendix describes the system as first released and the studies behind
+it. Three things have changed since (Section~\ref{sec:system}): gender is now
+the ViT averaged with CLIP, age comes from CLIP rather than the SVMs described
+here, and each person's votes, up to 24 rather than 12, are spread over the
+whole stay rather than taken from its first seconds.
+
+\subsection{Overview}
+The overall pipeline is shown in Fig.~\ref{fig:pipeline}, and
+Algorithm~\ref{alg:pipeline} lists the steps in more detail. The video is read
+frame by frame, a detector finds the people in each frame, and a tracker links the
+detections that belong to the same person. Crops of every tracked person are
+passed to the gender and age classifiers, and their outputs are pooled per person.
+The result is saved as one JSON record per video, which is what the dashboard
+reads.
+
+\begin{algorithm}[t]
+\caption{Processing one video}
+\label{alg:pipeline}
+\begin{algorithmic}[1]
+\Require frames $f_0, f_1, \dots$ at $r$ frames per second; stride $s$; IoU threshold $\tau$; vote gap $g$; vote cap $m$
+\Ensure one record per person
+\State $A \gets \emptyset$ \Comment{open tracks}
+\For{every $s$-th frame $f_k$}
+  \State $B \gets$ person boxes in $f_k$ with confidence $\geq 0.10$
+  \State $P \gets$ pairs of a track in $A$ and a box in $B$ with IoU $\geq \tau$
+  \For{each pair $(t,b)$ in $P$, highest IoU first}
+    \If{$t$ and $b$ are both unmatched}
+      \State extend $t$ with $b$
+    \EndIf
+  \EndFor
+  \State drop unmatched boxes that lie mostly on a matched person
+  \State rejoin an unmatched box to a recently lost track near it
+  \State start a track for each remaining box, tentative if below $0.4$
+  \State ask the second detector about tentative tracks that persist
+  \State close each track unmatched for more than $r$ sampled frames
+  \For{each track $t$ matched in $f_k$}
+    \If{$t$ is confirmed, has $n < m$ votes, its last vote is at least $g\,2^{\lfloor n/4 \rfloor}$ old (capped) and its box overlaps no other by IoU $> 0.3$}
+      \State crop $t$ from $f_k$ and classify gender and age
+      \State add both probability vectors to the votes of $t$
+    \EndIf
+  \EndFor
+\EndFor
+\State discard unconfirmed tracks and tracks seen in fewer than three frames
+\State \Return label, confidence, dwell time and path of each track
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Detection and Tracking}
+\label{sec:tracking}
+Detection uses YOLOv8n restricted to the person class. A box needs a confidence of
+at least 0.4 to start a new track, but weaker boxes down to 0.10 are also kept and
+are handled as described in Section~\ref{sec:hunches}. Boxes smaller than
+$8\times16$ pixels are thrown away because they hold too little detail to
+classify, and detection is run on every second frame, which halves its cost.
+
+Tracking is done by greedy matching on intersection over union (IoU), that is, the
+area two boxes share divided by the total area they cover. Every pair of an open
+track and a new box with an IoU of 0.3 or more is a candidate. Candidates are
+taken from the highest IoU downwards, and a pair is accepted only if neither the
+track nor the box has been matched already. A track is closed once it has gone
+unmatched for as many sampled frames as the video has frames per second, which
+works out to two seconds at the default stride. Tracks seen in fewer than three
+frames are assumed to be detector noise and are dropped.
+
+Two further rules stop one person from being counted several times. The first
+discards a box when half or more of it lies on a person who has already been
+matched in that frame. This removes double detections, for example a person and
+their reflection in a glass panel. The second rule rejoins people who have been
+lost. People rarely leave the scene from the middle of the frame, so a track that
+ends there has most likely been dropped by the detector. If a box with a
+confidence of at least 0.25 then appears within one body height of that spot
+within the next 8\,s, it continues the old track. Near the edges of the frame,
+where people really do leave and arrive, a box rejoins a track only if the earlier
+person was standing still and the new box is in the same place.
+
+In crowded, seated rooms the people at the back are small to a 640-pixel
+detector. There the detector also looks at a $2\times2$ grid of overlapping tiles,
+and boxes are merged by non-maximum suppression~\cite{akyon2022sahi}. Seated
+neighbours' boxes then overlap enough to be confused, so in this mode a box must
+overlap a person's last box by an IoU of 0.5 to continue them
+(Section~\ref{sec:rq1}).
+
+The tracker has no appearance model. This keeps it cheap, but it also has clear
+weaknesses, which are listed in Section~\ref{sec:limits}.
+
+\subsection{Weak Detections and the Second Detector}
+\label{sec:hunches}
+As mentioned above, the detector runs with a confidence floor of 0.10, well below
+the 0.4 needed to start a track. Boxes that fall in between are used in two ways.
+A weak box that overlaps someone who is already being tracked simply extends that
+track, since a weak detection on a known person is usually genuine. A weak box
+anywhere else opens a tentative track, which is followed like any other track but
+is not counted.
+
+A tentative track can become a person in two ways. If a later box on the same
+track reaches 0.4, the track is confirmed. Otherwise, once the track has collected
+eight detections, a second and larger detector (YOLOv8m) is run on the same frame
+at input sizes of 640 and 960 pixels, and the track is confirmed if it finds a
+person on that spot with a confidence of 0.25 or more. This check is made at most
+four times per track and no more than once a second. A track that is never
+confirmed is discarded, and its location is remembered so that the same object is
+not checked again.
+
+Once confirmed, a track keeps its full history, so the dwell time of that person
+is counted from the first weak sighting. If the track started where a known person
+was recently lost, the two tracks are merged.
+
+The main reason for this arrangement is cost. As Section~\ref{sec:field} shows,
+the larger model finds people that the small one misses but is roughly six to
+eleven times slower. Running it only on tentative tracks gives most of its benefit
+for a small fraction of the cost.
+
+\subsection{Analytics and Dashboard}
+\label{sec:dashboard}
+For every track IFAS records when the person was first and last seen and the dwell
+time in between, and sorts the dwell time into one of the five tiers in
+Table~\ref{tab:tiers}. The video is also divided into 5\,s bins, and for each bin
+the record stores the number of arrivals and exits along with the mean and peak
+number of people in view. A grid of $16\times9$ cells laid over the frame
+accumulates where people stood, and the frame is further divided into three
+vertical zones.
+
+\begin{table}[t]
+\caption{Dwell tiers}
+\label{tab:tiers}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Tier & Time in frame & Reading \\
+\midrule
+Passing  & under 3\,s    & walked through \\
+Glancing & 3 to 10\,s    & slowed or looked \\
+Browsing & 10 to 30\,s   & stopped \\
+Engaged  & 30 to 60\,s   & stayed \\
+Dwelling & over 60\,s    & waited or queued \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Since recordings vary in length, IFAS compares them by rate rather than by raw
+count. Each recording is split by the clock hours it covers, and for every hour we
+store the number of arrivals and the number of minutes that were actually watched.
+The arrival rate for any group of hours, such as all Saturdays, is the total
+number of arrivals in those hours divided by the total minutes watched, expressed
+per hour. This way a three-minute clip cannot outweigh a three-hour export. A day
+is only included if it has at least five minutes of footage, and a trend is drawn
+only once three such days are available.
+
+The workbench has two panels. \emph{Insights}, for the person who runs the
+place, is one card per claim: a figure, one line, one thing to try and a
+confidence (solid, rough guide or unreliable) with its reason, beside the evidence
+from the recording. For ``how busy it was'' the evidence is the frame the peak was
+counted on, with a solid box for each person detected in that frame and a dashed
+box, at the last place they were seen, for each person counted but hidden for a
+moment, so the boxes add up to the reported number. ``Where people went'' lays the
+heat map over a frame; ``who visited'' shows the people the camera saw most
+clearly, each in their clearest crop with the system's label and its vote count,
+or ``not sure''. Numbers a recording cannot support are grouped in a card of their
+own with the reason, and for split tracks the evidence is crops of both ends of
+tracks that restarted in place. Any frame opens the video at that moment.
+\emph{Data}, for analysts, holds every chart and table: an overview, a 3D replay
+of the floor, age and gender breakdowns, trends across recordings, the annotated
+video and a per-person log, with filters by gender, age group, dwell tier and
+confidence. Seat and table occupancy (Section~\ref{sec:rq4}) is computed with
+every run but not shown in the workbench.
+
+\section{Training the Released Models}
+\label{app:training}
+
+\subsection{Training Data}
+\label{app:data}
+All experiments use PETA~\cite{deng2014peta}. For the gender model we use every
+image that has a gender label, about 19,000 in all, and hold out one tenth for
+validation.\todo{the check of Section~\ref{sec:data} suggests the nine subsets
+other than CUHK, about 14,400 images; confirm from the stage-1 training log and
+correct this sentence}
+
+The age model uses the 14,241 images labelled with one of the four age groups we
+keep. They come from nine of PETA's ten subsets: the CUHK subset labels each image
+by its file name rather than by person, and our loader did not read it, so its
+4,563 images are not included. Fig.~\ref{fig:agedata} shows how they are distributed: the two youngest
+groups hold 79\% of the images and the oldest only 8\%. We split them into
+training, validation and test sets in the same 9,500\,:\,1,900\,:\,7,600
+proportions as the PETA protocol, giving 7,120 training, 1,424 validation and
+5,697 test images, stratified by age group.
+
+Both splits are made at the image level. PETA contains several images of many of
+its 8,705 people, so the same person can end up in the training data and in the
+validation or test data. This is the same problem Jia et
+al.~\cite{jia2021rethinking} found in the standard PETA partition. We measured
+how large it is: in an image-level split with these proportions, about three in
+four test images from the nine subsets that identify people (74 to 75\% over five
+random splits) show a person who also appears in the training set. The
+accuracies reported in this section are therefore likely to be higher than what
+the models would achieve on people they have never seen, such as new customers in
+a store.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{age_data.pdf}
+\caption{Images per age group among the 14,241 PETA images used for the age
+model.}
+\label{fig:agedata}
+\end{figure}
+
+\subsection{Gender Classifier}
+\label{sec:gender}
+Each crop is resized to $224\times224$ pixels and normalised with the ImageNet mean
+and standard deviation. The backbone is the public ViT-B/16 checkpoint
+\texttt{google/vit-base-patch16-224}, which has 86 million parameters and was
+pretrained on ImageNet-21k and then fine-tuned on ImageNet-1k. It splits the crop
+into 196 patches, adds a class token and passes the sequence through 12 encoder
+layers. A pooling layer maps the class token to a 768-dimensional vector, and a
+single linear layer with 1,538 parameters maps that vector to two logits, which a
+softmax turns into probabilities (Fig.~\ref{fig:models}a). The loss is
+cross-entropy.
+
+One detail of this setup deserves mention. The public checkpoint does not include
+weights for the pooling layer, so that layer starts from random values. In our code
+it belongs to the backbone and so stays frozen during the linear probe described
+below, which means the probe is trained on a random projection of the class token.
+This may partly explain why the probe on its own stops at about 0.79 accuracy
+(Section~\ref{sec:gender-exp}).
+
+Training runs in two stages, each with two phases (Table~\ref{tab:training}). In
+Phase~A, the linear probe, the backbone is frozen and only the new head is trained,
+with a learning rate of \sci{-3}. In Phase~B the backbone is unfrozen and the whole
+network is trained with a learning rate of \sci{-5}. Stage~1 runs both phases on
+PETA. Stage~2 repeats them on labelled crops from the target store, with both
+learning rates divided by ten so that the model can adapt to the store without
+forgetting what it learned from PETA. Stage~2 is part of the training code, but we
+do not evaluate it in this paper.
+
+In the current pipeline the network's probabilities are averaged with those of
+CLIP ViT-B/32~\cite{radford2021clip} used zero-shot, which compares a crop's
+embedding with the embeddings of a few prompts such as ``a CCTV image of a man''
+and ``a CCTV image of a woman''. CLIP needs no training and is strongest on large
+CCTV crops, where the fine-tuned network is weakest (Section~\ref{sec:rq1}).
+
+Within each phase the learning rate rises linearly from zero over the first part
+of the phase, a fraction set by the warmup ratio, and then decays to zero along a
+cosine curve (Fig.~\ref{fig:schedule}). All runs use
+AdamW~\cite{loshchilov2019adamw} with a batch size of 64, mixed precision and
+gradient clipping at 1.0. Training images are flipped horizontally with
+probability 0.5 and their brightness, contrast and saturation are jittered
+slightly. One tenth of the data is held out for validation, using a split
+stratified by gender.
+
+\begin{table}[t]
+\caption{Training schedule of the gender model, with the settings chosen in
+Section~\ref{sec:gender-exp}}
+\label{tab:training}
+\centering
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Stage & Phase & Trained & Epochs & Peak rate \\
+\midrule
+1, PETA  & A, probe     & head          & 4  & \sci{-3} \\
+         & B, fine-tune & whole network & 10 & \sci{-5} \\
+2, store & A, probe     & head          & 2  & \sci{-4} \\
+         & B, fine-tune & whole network & 5  & \sci{-6} \\
+\midrule
+\multicolumn{5}{@{}l}{AdamW, batch size 64, weight decay 0.3, warmup ratio 0.2,} \\
+\multicolumn{5}{@{}l}{gradient clipping at 1.0, mixed precision} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{lr_schedule.pdf}
+\caption{Learning rate over Stage~1 with the chosen settings. Each phase warms up
+over the first fifth of its steps and then follows a cosine decay. Note that the
+vertical axis is logarithmic.}
+\label{fig:schedule}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  % (a) gender network
+  \begin{scope}[start chain=A going right, every join/.style={flow}]
+    \node[box, on chain=A, join] (a1) {Person crop\\$224\times224$};
+    \node[deep, on chain=A, join] (a2) {Patch embedding\\196 patches, class token};
+    \node[deep, on chain=A, join] (a3) {12 transformer\\encoder layers};
+    \node[deep, on chain=A, join] (a4) {Pooled class token\\768 dimensions};
+    \node[deep, on chain=A, join] (a5) {Linear head\\$768\rightarrow2$};
+    \node[box, on chain=A, join] (a6) {Softmax\\female or male};
+  \end{scope}
+  \draw[span] ($(a2.south west)+(0,-1.5mm)$) -- ($(a4.south east)+(0,-1.5mm)$)
+    node[note, midway, below=4.5pt] {ViT-B/16 backbone: frozen in Phase A, trained in Phase B};
+  \draw[span] ($(a5.south west)+(0,-1.5mm)$) -- ($(a5.south east)+(0,-1.5mm)$)
+    node[note, midway, below=4.5pt] {trained in both phases};
+  \node[font=\footnotesize\bfseries, text=ink, left=4mm of a1] {(a)};
+
+  % (b) age model
+  \begin{scope}[start chain=B going right, every join/.style={flow}, yshift=-27mm]
+    \node[box, on chain=B, join] (b1) {Person crop};
+    \node[classic, on chain=B, join] (b2) {Split into\\horizontal regions};
+    \node[classic, on chain=B, join] (b3) {For each region: five colour\\and three LBP histograms};
+    \node[classic, on chain=B, join] (b4) {Concatenate into\\one feature vector};
+    \node[classic, on chain=B, join] (b5) {Four SVMs,\\one per age group};
+    \node[box, on chain=B, join] (b6) {Largest\\decision value};
+  \end{scope}
+  \node[font=\footnotesize\bfseries, text=ink, left=4mm of b1] {(b)};
+\end{tikzpicture}
+\caption{The two attribute classifiers. (a) The gender network, a pretrained
+ViT-B/16 with a new linear head. (b) The age model, in which region histograms are
+scored by one SVM for each age group.}
+\label{fig:models}
+\end{figure*}
+
+\subsection{Age Classifier}
+\label{app:age}
+The age model does not use a neural network at all. Each crop is cut into $R$
+horizontal strips of equal height; with four strips these correspond roughly to
+the head, the torso, the upper legs and the lower legs. Two kinds of histogram are
+computed for every strip. For colour there is one histogram of $B$ bins for each of
+the red, green, blue, hue and saturation channels. For texture there is one
+histogram of rotation-invariant uniform LBP codes for each radius in a set
+$\mathcal{S}$, computed with $Q$ sampling points, which gives $Q+2$ bins per
+radius. All histograms are L1-normalised and the histograms of all strips are
+concatenated into one feature vector (Fig.~\ref{fig:models}b) of length
+\begin{equation}
+  d = R\,\bigl(5B + |\mathcal{S}|\,(Q+2)\bigr).
+  \label{eq:dim}
+\end{equation}
+
+We train one SVM for each of the four age groups, 16 to 30, 31 to 45, 46 to 60 and
+above 60. Each one is a binary classifier that separates its own group from the
+other three. For every group we try two kernels: the histogram intersection kernel
+\begin{equation}
+  K(\mathbf{x},\mathbf{y}) = \sum_{i}\min(x_i, y_i),
+\end{equation}
+and the standard radial basis function (RBF) kernel with width parameter $\gamma$.
+The penalty $C$ is searched over $\{0.01, 0.1, 1, 10, 100\}$ for both kernels and
+$\gamma$ over $\{0.001, 0.01, 0.1, 1\}$ for the RBF kernel, which gives 25 settings
+per group, and the one with the highest validation mean accuracy is kept. For a
+single attribute, mean accuracy is
+\begin{equation}
+  \mA = \frac{1}{2}\left(\frac{\mathit{TP}}{P} + \frac{\mathit{TN}}{N}\right),
+  \label{eq:ma}
+\end{equation}
+where $P$ and $N$ are the numbers of positive and negative examples and
+$\mathit{TP}$ and $\mathit{TN}$ are how many of each are classified correctly. At
+test time a crop is given the age group whose SVM returns the largest decision
+value.
+
+PETA also has a label for people under 15, but there are too few such images to
+train a stable classifier, and our early models underfitted this group every time.
+We therefore left it out.
+
+On identities they never saw, the SVMs turn out to be at chance
+(Section~\ref{sec:rq1}). The pipeline therefore takes age from CLIP zero-shot by
+default, with one prompt set per group (a young person or a student, an adult, a
+middle-aged person, an old person), and keeps the SVMs as an option.
+
+\subsection{Gender Model}
+\label{sec:gender-exp}
+We varied four Stage~1 settings one at a time: the backbone learning rate, the
+number of linear probe epochs, the weight decay and the warmup ratio.
+Table~\ref{tab:gender} lists the values tried and Fig.~\ref{fig:gender} shows the
+results. To keep the study affordable the runs were short, between three and seven
+epochs in total, and each setting was trained only once. With about 1,900
+validation images and accuracy near 97.5\%, the standard error of a single
+validation accuracy is roughly 0.36 points, and differences smaller than that
+should be treated as noise.
+
+\begin{table}[t]
+\caption{Stage 1 settings tested for the gender model}
+\label{tab:gender}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Setting & Values tested & Selected \\
+\midrule
+Backbone learning rate & \sci{-4}, \sci{-5}, \sci{-7} & \sci{-5} \\
+Linear probe epochs & 0, 1, 2, 3, 4 & 4 \\
+Weight decay & 0, 0.001, 0.01, 0.05, 0.1, 0.3, 0.5 & 0.3 \\
+Warmup ratio & 0, 0.05, 0.1, 0.2, 0.3, 0.4 & 0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{gender_sensitivity.pdf}
+\caption{Sensitivity of the gender model to four training settings on PETA. The
+selected value is filled in blue. (a) Validation accuracy during fine-tuning for
+three backbone learning rates; epoch 0 is the end of the linear probe. (b) to (e)
+Final validation accuracy, or the gap between training and validation accuracy,
+with one setting varied and the others fixed. Each point is a single run.}
+\label{fig:gender}
+\end{figure*}
+
+\textit{Learning rate.} With a backbone learning rate of \sci{-7} the model hardly
+changes, and validation accuracy stays around 0.80, roughly what the linear probe
+reaches on its own. Rates of \sci{-4} and \sci{-5} both converge, reaching 0.992
+and 0.983 after four epochs of fine-tuning (Fig.~\ref{fig:gender}a). The higher
+rate did a little better in this short run, but we chose \sci{-5} because a smaller
+step is less likely to damage the pretrained features over the longer schedule of
+the final model. This is a judgement on our part rather than something the
+experiment shows. These runs also fine-tuned for one epoch longer than the probing
+and weight decay runs, so their numbers cannot be compared directly with the other
+panels.
+
+\textit{Linear probe.} Skipping the probe gives the lowest accuracy, 96.8\%. Any
+amount of probing helps, and four epochs gave the best result at 97.8\%
+(Fig.~\ref{fig:gender}b). The trend is not monotonic, since two epochs scored
+lower than one, which we put down to run-to-run noise. Interestingly, the training
+loss tells the opposite story: over the first 200 steps of fine-tuning, the loss
+falls further without a probe than with one. Lower training loss together with
+lower validation accuracy is what we would expect if the network were fitting the
+training set at the cost of its pretrained features~\cite{kumar2022finetuning}.
+
+\textit{Weight decay.} Accuracy was lowest without weight decay (97.39\%) and
+highest at a decay of 0.3 (97.71\%), and the gap between training and validation
+accuracy was also smallest at 0.3, at 1.67 points compared with 2.14 points with no
+decay (Fig.~\ref{fig:gender}c and~d). However, the whole range across the seven
+values is only about a third of a point, which is within the noise of a single
+run. The study does not really separate these values, and we kept 0.3 mainly
+because it came out on top in both measures.
+
+\textit{Warmup.} Training without warmup gave the lowest accuracy, 96.86\%. A
+ratio of 0.2 gave the highest at 97.68\%, with 0.05 close behind at 97.61\%
+(Fig.~\ref{fig:gender}e). The non-zero ratios follow no clear order.
+
+Overall, the probe changes accuracy by 1.0 point across its range, warmup by 0.8
+and weight decay by 0.3. Only the first two are clearly larger than the noise
+level. We should also be clear about where the 97.8\% figure in the abstract comes
+from. It is the best run of the probe study (four probe epochs followed by three
+epochs of fine-tuning), not a run of the full schedule in Table~\ref{tab:training}.
+It was also picked on the same validation set it is reported on, and it is
+affected by the identity overlap described in Section~\ref{app:data}, so it is
+best read as an upper estimate.
+
+\subsection{Age Model: Feature Settings}
+To keep the search fast, the feature settings were screened on a 30\% subsample of
+the training and validation data. We tuned them in the order listed in
+Table~\ref{tab:age-config}, fixing each choice before moving on to the next, so
+interactions between settings were not explored. Fig.~\ref{fig:age} shows the
+average $\mA$ over the four age groups.
+
+\begin{table}[t]
+\caption{Feature settings tested for the age model}
+\label{tab:age-config}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Setting & Values tested & Selected \\
+\midrule
+Body regions $R$ & 2, 3, 4, 5, 6, 7 & 4 \\
+Colour bins $B$ & 8, 16, 24, 32 & 16 \\
+LBP points $Q$ & 8, 16, 24 & 16 \\
+LBP radii $\mathcal{S}$ & \{1\}, \{1,2\}, \{1,2,3\}, \{1,2,3,4\}, \{2,3\} & \{1,2,3\} \\
+Class weight & none, balanced & balanced \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{age_sensitivity.pdf}
+\caption{Sensitivity of the age model to its feature settings, measured as
+average mA on a 30\% subsample of PETA. All four panels share one vertical scale.
+The selected value is filled in blue.}
+\label{fig:age}
+\end{figure*}
+
+The number of body regions has the largest effect. Average $\mA$ rises from 0.7155
+with two regions to 0.7457 with four and then drops off slightly
+(Fig.~\ref{fig:age}a). Our explanation is that strips thinner than a quarter of
+the body contain too few pixels for a stable histogram. Colour bins behave in a
+similar way: 16 bins score 0.7457, while 32 bins fall to 0.7220 as the histograms
+become sparse (Fig.~\ref{fig:age}b). The number of LBP sampling points matters
+less, with 16 points doing best at 0.7493 (Fig.~\ref{fig:age}c). The five
+combinations of LBP radii we tried all scored within a narrow band, with radii of
+1, 2 and 3 marginally ahead. Finally, balanced class weights raised average $\mA$
+from 0.7432 to 0.7493 (Fig.~\ref{fig:age}d), which is expected given the imbalance
+in Fig.~\ref{fig:agedata}.
+
+\subsection{Age Model: Final Classifiers}
+We trained the final SVMs on the full training set in two configurations
+(Table~\ref{tab:age-results}). The first is the configuration released with the
+pipeline. It uses five regions and eight LBP points, which by~\eqref{eq:dim} gives
+550 features per crop. The second uses the settings selected above, four regions
+and 16 points, for 536 features. In both cases the grid search picked the RBF
+kernel for every age group, so neither configuration ends up using the
+intersection kernel of the PETA baseline. On the validation split the two are very
+close, with mean $\mA$ of 0.821 and 0.823, and the selected configuration does
+slightly better on the oldest group (0.920 against 0.911).
+
+\begin{table}[t]
+\caption{Final age classifiers: kernel settings and validation mA}
+\label{tab:age-results}
+\centering
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Released, $d=550$} & \multicolumn{3}{c}{Selected, $d=536$} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Age group & $C$ & $\gamma$ & $\mA$ & $C$ & $\gamma$ & $\mA$ \\
+\midrule
+16 to 30 & 1  & 1   & 0.7996 & 1  & 1   & 0.8005 \\
+31 to 45 & 10 & 1   & 0.7823 & 1  & 1   & 0.7829 \\
+46 to 60 & 10 & 0.1 & 0.7897 & 10 & 0.1 & 0.7866 \\
+Above 60 & 10 & 0.1 & 0.9108 & 10 & 0.1 & 0.9204 \\
+\midrule
+Mean     &    &     & 0.8206 &    &     & 0.8226 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Age Model: Test Results}
+The released classifiers were evaluated once on the 5,697 held-out test images,
+and Table~\ref{tab:age-test} and Fig.~\ref{fig:agetest} summarise the results.
+Mean accuracy averaged over the four groups is 0.8352, a little above the
+validation figure of 0.8206. The biggest change is in the 46 to 60 group, which
+goes from 0.790 to 0.831. The validation set holds only about 180 images from this
+group, so we read the rise as sampling variation rather than a real improvement.
+
+When the four SVMs are used together as one four-way classifier, 76.7\% of test
+images are labelled correctly and the macro-averaged F1 score is 0.78. The oldest
+group is the easiest, with a precision of 0.90 and a recall of 0.85, while the 46
+to 60 group is the hardest, with an F1 of 0.73.
+
+The confusion matrix in Fig.~\ref{fig:agetest}a shows where the errors go. Of the
+1,330 misclassified images, 1,057 (79.5\%) are put in a group next to the true
+one. If such near misses are accepted, 95.2\% of test images land in the correct
+group or a neighbouring one. The most common confusion is between the two youngest
+groups: 23\% of people aged 31 to 45 are labelled 16 to 30, and 14\% are confused
+the other way round.
+
+\begin{table}[t]
+\caption{Released age model on the PETA test split. Precision, recall and F1
+treat the four SVMs as one four-way classifier; mA uses each SVM's own
+one-vs-rest decisions.}
+\label{tab:age-test}
+\centering
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Age group & Images & Precision & Recall & F1 & $\mA$ \\
+\midrule
+16 to 30 & 2,179 & 0.730 & 0.812 & 0.769 & 0.8107 \\
+31 to 45 & 2,322 & 0.794 & 0.720 & 0.755 & 0.7888 \\
+46 to 60 & 736   & 0.730 & 0.728 & 0.729 & 0.8312 \\
+Above 60 & 460   & 0.897 & 0.848 & 0.872 & 0.9102 \\
+\midrule
+All      & 5,697 & \multicolumn{3}{c}{accuracy 0.767, macro F1 0.781} & 0.8352 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{age_test.pdf}
+\caption{The released age model on the PETA test split. (a) Confusion matrix.
+Each row sums to 100\%, and the small figure is the number of images. (b)
+Precision, recall and F1 when the four SVMs act as one four-way classifier. (c)
+One-vs-rest mean accuracy on the validation and test splits.}
+\label{fig:agetest}
+\end{figure*}
+
+
+\section{Runtime and a Field Check}
+\label{app:runtime}
+
+\subsection{Runtime}
+\label{sec:runtime}
+We timed each stage on a laptop with a two-core AMD Ryzen~3 3250U processor and no
+dedicated graphics card. The input was an $848\times478$ recording, and the
+classifiers were timed on the person crops the detector found in it. Median times
+are shown in Fig.~\ref{fig:runtime}. Detection takes \tDetect\,ms per frame. The
+age model needs \tAge\,ms per crop, of which \tAgeFeat\,ms goes into computing the
+histograms. The gender network takes \tGender\,ms per crop in batches of 16 and
+\tGenderOne\,ms for a single crop, and it accounts for most of the total cost,
+which is why the number of votes is capped. With the original cap of 12 votes, the two
+classifiers cost under \tPerson\,s per person on this machine however long the
+person stays. Without the cap, a person would be classified up to two and a half
+times for every second they spend in view, so a customer who stayed for a minute
+would need about 150 classifications and nearly two and a half minutes of
+computation. On a processor of this class IFAS is therefore a tool for recorded
+footage, and a live feed would need faster hardware.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{runtime.pdf}
+\caption{Median time per stage on a two-core laptop processor. The horizontal
+axis is logarithmic. Detection is per frame and the classifiers are per person
+crop.}
+\label{fig:runtime}
+\end{figure}
+
+\subsection{Field Check on Shop Footage}
+\label{sec:field}
+PETA only measures the classifiers and tells us nothing about detection or
+tracking. To get some sense of these, we ran the whole pipeline on a recording from
+outside the dataset: a 15\,s clip of a shop interior at $1280\times720$ pixels,
+with glass partitions and boxes stacked around the room. We annotated the clip by
+eye. Five people are in view for the whole clip: a man seated in the open, a second
+man who walks across the room and then works behind a glass partition, a person
+sitting at a desk on the left edge of the frame, a person seated behind glass at
+the back, and a fifth person standing almost fully hidden behind the third.
+
+\textit{Detection.} Table~\ref{tab:detectors} shows how often four of these people
+are detected in 32 evenly spaced frames. The fifth is never detected as a separate
+person under any setting, and no setting finds everyone. At its normal threshold
+the small model never finds the person behind glass. The medium model at 960
+pixels finds that person in 44\% of frames, but then picks up the person at the
+left desk in only 25\% of them. Dropping the small model's threshold to 0.05 finds
+all four people, but it also fires on a display stand, and with higher confidence
+than it gives the person behind glass, so a lower threshold alone cannot tell the
+two apart. The YOLOv8n time in this table (183\,ms) differs from the \tDetect\,ms
+of Section~\ref{sec:runtime} because it was measured on a different clip in a
+separate run.
+
+\begin{table}[t]
+\caption{Share of 32 frames in which each person is detected at a confidence
+of 0.25 or more}
+\label{tab:detectors}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrcccc@{}}
+\toprule
+Detector, input size & ms & Seated & Walking & Left desk & Behind glass \\
+\midrule
+YOLOv8n, 640 & 183   & 100\% & 50\% & 38\% & 0\% \\
+YOLOv8s, 640 & 433   & 100\% & 62\% & 6\%  & 0\% \\
+YOLOv8s, 960 & 890   & 100\% & 53\% & 3\%  & 12\% \\
+YOLOv8m, 640 & 1,057 & 100\% & 72\% & 66\% & 0\% \\
+YOLOv8m, 960 & 2,084 & 100\% & 75\% & 25\% & 44\% \\
+\midrule
+YOLOv8n, 640, at 0.05 & 183 & 100\% & 81\% & 100\% & 100\% \\
+\bottomrule
+\multicolumn{6}{@{}l}{\footnotesize ms is the time per frame on the laptop of Section~\ref{sec:runtime}. The last row}\\
+\multicolumn{6}{@{}l}{\footnotesize also produced 50 boxes that lie on no person.}
+\end{tabular}
+\end{table}
+
+\textit{Tracking.} Table~\ref{tab:field} compares two versions of the pipeline on
+this clip. The first uses IoU matching alone with a single confidence threshold of
+0.4, and the second adds the rules from Sections~\ref{sec:tracking}
+and~\ref{sec:hunches}. The first version reports five visitors. This happens to be
+the true number, but the details behind it are all wrong. The walking man is
+counted three times, because the detector loses him behind the glass, and two
+people are missed altogether. The mean dwell time comes out at 4.3\,s for people
+who were present for the full 15\,s, and three of the five tracks are classed as
+passing through.
+
+The second version reports four visitors, each of them a different real person.
+The walking man is followed as a single track, the person at the left desk is
+tracked for the whole clip, and the person behind glass is confirmed by the second
+detector. The display stand opens a tentative track twice and is rejected both
+times. The second detector was consulted on 11 of the 188 sampled frames, and the
+processing time on the laptop went up from 77\,s to 205\,s.
+
+\begin{table}[t]
+\caption{The pipeline on the shop clip, before and after the tracking rules.
+Each cell is the dwell time reported for that person.}
+\label{tab:field}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Person (present for 15\,s) & IoU matching only & With all rules \\
+\midrule
+Seated in the open  & 15.0\,s & 15.0\,s \\
+Walking, then behind glass & 3.4, 1.5 and 1.0\,s & 14.7\,s \\
+At the left desk    & 0.6\,s & 15.0\,s \\
+Behind glass at the back & missed & 11.6\,s \\
+Hidden behind another & missed & missed \\
+\midrule
+Tracks reported     & 5 & 4 \\
+Distinct people found & 3 of 5 & 4 of 5 \\
+Mean dwell time     & 4.3\,s & 14.1\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We stress that this is a single clip, chosen because it is difficult, and that the
+tracking rules were tuned on this same clip. The comparison shows what kind of
+error the basic version makes and what kind of rule fixes it, but it is not a
+measurement of accuracy. The classifiers also did worse here than on PETA. Gender
+was stable for the three people who are clearly visible, but for the person at the
+left desk it was close to a coin toss, with a confidence of 0.56. Age confidence
+stayed below 0.45 for everyone. Part of this is due to the softmax over SVM
+decision values, which can give a fairly flat distribution even when one SVM is
+clearly ahead, so these values should not be read as calibrated probabilities.
