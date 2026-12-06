@@ -92,3 +92,58 @@ def test_train_run_skips_a_finished_run(tmp_path):
     from src.research.rq2 import train_run
     (tmp_path / "degrade_seed3.json").write_text('{"condition": "degrade", "seed": 3}', encoding="utf-8")
     assert train_run("degrade", 3, "unused.csv", "unused", tmp_path) == {"condition": "degrade", "seed": 3}
+
+
+# ------------------------------------------------- gradient accumulation
+class Tiny(torch.nn.Module):
+    """Stand-in for GenderClassifier with the methods train_phase calls."""
+    def __init__(self):
+        super().__init__()
+        torch.manual_seed(0)
+        self.backbone = torch.nn.Linear(6, 6)
+        self.head = torch.nn.Linear(6, 2)
+
+    def forward(self, x):
+        return self.head(torch.relu(self.backbone(x)))
+
+    def freeze_backbone(self):
+        self.backbone.requires_grad_(False)
+
+    def unfreeze_backbone(self):
+        self.backbone.requires_grad_(True)
+
+    def param_groups(self, head_lr, backbone_lr):
+        return [{"params": self.head.parameters(), "lr": head_lr},
+                {"params": self.backbone.parameters(), "lr": backbone_lr}]
+
+    def save(self, path):
+        pass
+
+
+def trained(n, batch, accum, tmp_path):
+    from torch.utils.data import DataLoader, TensorDataset
+    from src.training.trainer import train_phase
+    g = torch.Generator().manual_seed(1)
+    x, y = torch.randn(36, 6, generator=g), torch.randint(0, 2, (36,), generator=g)
+    loader = DataLoader(TensorDataset(x[:n], y[:n]), batch_size=batch, shuffle=False)
+    model = Tiny()
+    train_phase(model, loader, loader, "cpu", "t", 2, 1e-2, 1e-2, freeze=False, fp16=False,
+                warmup_ratio=0.25, output_dir=str(tmp_path), log_every=10**6, grad_accum=accum)
+    return model.state_dict()
+
+
+def test_accumulating_small_batches_trains_like_one_big_batch(tmp_path):
+    big = trained(32, 8, 1, tmp_path)
+    small = trained(32, 4, 2, tmp_path)
+    assert all(torch.allclose(big[k], small[k], atol=1e-6) for k in big)
+    # A partial group at the end of an epoch takes no step: 36 images in
+    # batches of 4 with 2 per step train like the first 32.
+    tail = trained(36, 4, 2, tmp_path)
+    assert all(torch.allclose(big[k], tail[k], atol=1e-6) for k in big)
+
+
+def test_train_run_needs_a_batch_that_splits_evenly(tmp_path):
+    pytest.importorskip("transformers")
+    from src.research.rq2 import train_run
+    with pytest.raises(ValueError, match="multiple of grad_accum"):
+        train_run("baseline", 0, "unused.csv", "unused", tmp_path, batch_size=64, grad_accum=3)
