@@ -147,3 +147,29 @@ def test_train_run_needs_a_batch_that_splits_evenly(tmp_path):
     from src.research.rq2 import train_run
     with pytest.raises(ValueError, match="multiple of grad_accum"):
         train_run("baseline", 0, "unused.csv", "unused", tmp_path, batch_size=64, grad_accum=3)
+
+
+def test_the_paper_reads_what_aggregate_writes(tmp_path):
+    """make_figures.py must draw and quote the rows aggregate() really writes;
+    a format drift would otherwise leave the figure empty and the text at ??."""
+    pytest.importorskip("matplotlib")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "make_figures", Path(__file__).resolve().parents[1] / "paper" / "figures" / "make_figures.py")
+    mf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mf)
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    for cond, correct in (("baseline", (14, 16)), ("fda", (18, 20))):
+        for seed, c in enumerate(correct):
+            _fake_run(runs, cond, seed, c)
+    (tmp_path / "rq2_adaptation.json").write_text(json.dumps(aggregate(runs)), encoding="utf-8")
+    out = tmp_path / "figs"
+    out.mkdir()
+    assert mf.rq2(tmp_path, out) == 4                      # 2 conditions x (clean, degraded)
+    mf.rq2_numbers(tmp_path, out)
+    tex = (out / "rq2_numbers.tex").read_text(encoding="utf-8")
+    assert r"\csname rq2/baseline/clean-value\endcsname{0.750}" in tex
+    assert r"\csname rq2/fda/degraded-value\endcsname{0.950}" in tex
+    assert r"\csname rq2/fda/diff\endcsname{+0.200}" in tex
+    assert r"\csname rq2/fda/sig\endcsname{" in tex

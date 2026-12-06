@@ -1,6 +1,8 @@
-% System, cut to about one column for the research rewrite (task S3, Person A).
-% Replaces Sections III-A to III-G of the system paper. The algorithm, the
-% second-detector details and the dashboard move to an appendix or are cut.
+% System, cut to about one column for the research rewrite (task S3, Person A),
+% updated to the pipeline's defaults as of 2026-12 (src/inference/pipeline.py):
+% ensemble gender, CLIP age, votes spread over the stay, "not sure" labels.
+% The algorithm, the second-detector details, the training recipe and the
+% workbench are in the appendix.
 
 \begin{figure*}[t]
 \centering
@@ -8,8 +10,8 @@
   \node[box, on chain] (video) {Video\\frames};
   \node[box, on chain] (det) {Person detector\\YOLOv8n};
   \node[box, on chain] (trk) {IoU\\tracker};
-  \node[deep, right=14mm of trk, yshift=8.5mm] (gen) {Gender classifier\\ViT-B/16 and linear head};
-  \node[classic, right=14mm of trk, yshift=-8.5mm] (age) {Age classifier\\histograms and four SVMs};
+  \node[deep, right=14mm of trk, yshift=8.5mm] (gen) {Gender: fine-tuned ViT-B/16\\averaged with CLIP zero-shot};
+  \node[deep, right=14mm of trk, yshift=-8.5mm] (age) {Age group:\\CLIP zero-shot};
   \node[box, right=62mm of trk] (vote) {Pool per\\person};
   \node[box, right=7mm of vote] (rec) {One record\\per person};
 
@@ -22,37 +24,50 @@
   \draw[flow] (age.east) -- ++(4mm,0) |- ($(vote.west)+(0,-1.6mm)$);
   \draw[flow] (vote) -- (rec);
 \end{tikzpicture}
-\caption{The IFAS pipeline. Each tracked person is classified on up to 12 frames
-by both models, and a pooling rule turns those frames into one label per person.
-RQ3 asks which pooling rule to use.}
+\caption{The IFAS pipeline. Each tracked person is classified on up to 24 frames
+spread over their stay, and a pooling rule turns those frames into one label per
+person, or ``not sure''. RQ2 asks how to make the classifiers hold up on CCTV,
+RQ3 which pooling rule to use.}
 \label{fig:pipeline}
 \end{figure*}
 
 \section{System}
 \label{sec:system}
-IFAS turns a video into one record per person (Fig.~\ref{fig:pipeline}).
-YOLOv8n~\cite{jocher2023yolov8} finds the people in every second frame. A greedy
-tracker links boxes across frames by intersection over union (IoU) and keeps a
-lost track open for up to 8\,s, so a person the detector misses for a moment is
-not counted twice. The tracker has no appearance model.
+IFAS turns a video into one record per person and one timeline per seat
+(Fig.~\ref{fig:pipeline}). YOLOv8n~\cite{jocher2023yolov8} finds the people in
+every second frame; for crowded rooms it can also run on a $2\times2$ grid of
+overlapping tiles, so that small, distant people are
+found~\cite{akyon2022sahi}. A greedy tracker links boxes across frames by
+intersection over union (IoU) and keeps a lost track open for up to 8\,s, so a
+person the detector misses for a moment is not counted twice. The tracker has no
+appearance model. A box must overlap the person's last box by an IoU of 0.3 to
+continue them, and by 0.5 when tiles are used, since seated neighbours' boxes
+overlap by up to about 0.5 (Section~\ref{sec:rq1}).
 
-Two classifiers label the crops of each tracked person. Gender comes from a
-ViT-B/16~\cite{dosovitskiy2021vit} with a linear head, fine-tuned on
-PETA~\cite{deng2014peta}. Age comes from colour and LBP
-histograms~\cite{ojala2002lbp,swain1991color} scored by one SVM per age
-group~\cite{cortes1995svm}, whose margins a softmax turns into a distribution
-over the four PETA groups. RQ1 and RQ3 use the released models unchanged, and
-RQ2 retrains the gender model.
+Two classifiers label the crops of each tracked person. Gender is the average of
+two probability estimates: a ViT-B/16~\cite{dosovitskiy2021vit} with a linear
+head, fine-tuned on PETA~\cite{deng2014peta}, and CLIP
+ViT-B/32~\cite{radford2021clip} used zero-shot, which compares the crop with
+prompts such as ``a CCTV image of a woman''. The age group comes from CLIP
+zero-shot over PETA's four groups from 16 years up. The released system began
+with colour and texture SVMs for age (Appendix~\ref{app:age}); RQ1 explains why
+they were replaced.
 
-A person is classified at most once every 0.4\,s and at most 12 times. Frame $i$
-of a person gives a probability vector $p_i$ over the classes $\mathcal{C}$ and a
-vector of quality cues $q_i$ (Section~\ref{sec:rq3}). A pooling rule maps the
-frames $\{(p_i, q_i)\}_{i=1}^{n}$ to one label. The product uses the majority
-vote
+A person is classified at most once every 0.4\,s and at most 24 times, and the
+gap between votes doubles after every four votes, up to 45\,s, so the votes
+cover the whole stay rather than its first seconds. A crop that overlaps
+another person's box by an IoU above 0.3 is not classified, since it shows two
+people. Frame $i$ of a person gives a probability vector $p_i$ over the classes
+$\mathcal{C}$ and a vector of quality cues $q_i$ (Section~\ref{sec:rq3}). A
+pooling rule maps the frames $\{(p_i, q_i)\}_{i=1}^{n}$ to one label. The
+product uses the majority vote
 \begin{equation}
 \hat{y} = \arg\max_{c \in \mathcal{C}} \sum_{i=1}^{n}
   \mathbf{1}\!\left[\arg\max_{c'} p_i(c') = c\right],
 \label{eq:majority}
 \end{equation}
-with a tie going to the class with the larger $\sum_i p_i(c)$.
-Section~\ref{sec:rq3} compares it with four other rules and a learned baseline.
+with a tie going to the class with the larger $\sum_i p_i(c)$. The label is
+reported as ``not sure'' when the pooled confidence is below 0.6 for gender or
+0.4 for age, or when the votes of the first and second half of the stay
+disagree. Section~\ref{sec:rq3} compares the majority vote with four other rules
+and a learned baseline, and Section~\ref{sec:rq4} describes the seat timelines.
