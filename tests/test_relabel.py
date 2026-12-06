@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.inference.analytics import build_analytics  # noqa: E402
-from src.inference.relabel import rebuild_tracks, schedule, window_label  # noqa: E402
+from src.inference.relabel import checkpoint_args, rebuild_tracks, schedule, window_label  # noqa: E402
 
 FPS = 25.0
 
@@ -57,3 +57,45 @@ def test_rebuilt_tracks_give_the_same_analytics_and_new_labels():
     p = a["tracks"][0]
     assert (p["gender"], p["age"], p["gender_votes"]) == ("male", "Age16-30", {"male": 20})
     assert p["first_sec"] == 0.0 and p["last_sec"] == 39.8 and p["rejoins"] == 2
+
+
+# ----------------------------------------------------- which model to reload
+REPO = "abhshkp/footfall-analysis-vit-stage2"
+CLIP = "openai/clip-vit-base-patch32, zero-shot gender"
+
+
+def test_a_default_run_can_be_relabelled_without_naming_the_model():
+    """The pipeline's model card turns gender_model into a description once CLIP
+    is in use; relabel must still find the checkpoint to load."""
+    from src.inference.clip_attrs import Average
+    from src.inference.pipeline import make_model_card
+
+    class Fake:
+        def __init__(self, source):
+            self.source = source
+
+    config = {"gender_model": REPO, "gender_checkpoint": REPO, "age_model": None}
+    make_model_card(config, "ensemble", Average(Fake(REPO), Fake(CLIP)), Fake("openai/clip, zero-shot age"),
+                    {"kind": "zero-shot"})
+    assert config["gender_model"] == f"{REPO} + {CLIP}"                      # a description, not an id
+    assert checkpoint_args(config) == {"gender_repo": REPO}
+
+
+@pytest.mark.parametrize("config, attributes, expected", [
+    ({"gender_model": f"{REPO} + {CLIP}"}, "ensemble", {"gender_repo": REPO}),   # runs before the fix
+    ({"gender_model": REPO}, "vit", {"gender_repo": REPO}),                      # ViT-only runs
+    ({"gender_model": CLIP}, "ensemble", {}),                                    # CLIP-only runs
+    ({"gender_model": "openai/clip-vit-base-patch32, fitted gender"}, "vit", {}),
+    ({"gender_model": None}, "ensemble", {}),
+    ({"gender_checkpoint": REPO, "gender_model": CLIP}, "clip", {}),             # CLIP needs no ViT
+])
+def test_checkpoint_from_a_run(config, attributes, expected):
+    assert checkpoint_args(config, attributes=attributes) == expected
+
+
+def test_an_explicit_model_or_a_local_checkpoint_wins(tmp_path):
+    config = {"gender_checkpoint": REPO}
+    assert checkpoint_args(config, gender_repo="someone/other") == {"gender_repo": "someone/other"}
+    local = tmp_path / "ckpt"
+    local.mkdir()
+    assert checkpoint_args({"gender_checkpoint": str(local)}) == {"gender_ckpt": str(local)}

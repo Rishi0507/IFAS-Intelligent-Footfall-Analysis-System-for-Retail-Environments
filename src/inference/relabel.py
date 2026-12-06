@@ -254,12 +254,31 @@ def render(video, out_path, tb, votes, window_sec, min_gender_conf, min_age_conf
     return _finalize_video(out_path, codec)
 
 
-def classifiers(gender_repo, attributes, age, device, say):
+def checkpoint_args(config, gender_repo=None, attributes="ensemble"):
+    """How load_classifiers should load the gender model a run was made with:
+    {"gender_repo": hub_id}, {"gender_ckpt": local_path}, or {} when CLIP
+    answers alone. A run's gender_model names what ran, and with CLIP in use
+    that is a description ("<repo> + openai/clip-..., zero-shot gender"), not
+    something to load; runs record the loadable one as gender_checkpoint."""
+    if attributes == "clip":
+        return {}
+    ckpt = gender_repo or config.get("gender_checkpoint")
+    if not ckpt:
+        # Runs made before gender_checkpoint was recorded. CLIP's part reads
+        # "<model>, zero-shot gender": a comma no Hub id or checkpoint has.
+        first = str(config.get("gender_model") or "").split(" + ")[0].strip()
+        ckpt = first if first and ", " not in first else None
+    if not ckpt:
+        return {}
+    return {"gender_ckpt": ckpt} if Path(ckpt).exists() else {"gender_repo": ckpt}
+
+
+def classifiers(load, attributes, age, device, say):
     """The pipeline's classifiers for `attributes`, with CLIP answering age
     when `age` is "clip" and they have no age model of their own (the
-    original SVMs are at chance on held-out people)."""
-    gender_model, age_model, clip_meta = load_classifiers(gender_repo=gender_repo, attributes=attributes,
-                                                          device=device, say=say)
+    original SVMs are at chance on held-out people). `load` comes from
+    checkpoint_args."""
+    gender_model, age_model, clip_meta = load_classifiers(**load, attributes=attributes, device=device, say=say)
     if age == "clip" and age_model is None:
         from .clip_attrs import load_clip_attributes
         both = load_clip_attributes(device=device, say=say)
@@ -278,8 +297,8 @@ def clip(run_dir, video, out_path, start_sec, end_sec, gender_repo=None, attribu
     doc = json.loads((run_dir / "analytics.json").read_text(encoding="utf-8"))
     tb = json.loads((run_dir / "track_boxes.json").read_text(encoding="utf-8"))
     fps = float(tb["fps"])
-    gender_repo = gender_repo or doc["config"].get("gender_model")
-    gender_model, age_model, _ = classifiers(gender_repo, attributes, age, _device(device), say)
+    load = checkpoint_args(doc["config"], gender_repo, attributes)
+    gender_model, age_model, _ = classifiers(load, attributes, age, _device(device), say)
     span = (int((start_sec - pad_sec) * fps), int((end_sec + pad_sec) * fps))
     due, _ = schedule(tb, every_sec, max_overlap, frames=span)
     votes = classify(video, due, gender_model, age_model, say=say)
@@ -298,10 +317,10 @@ def relabel(run_dir, video, gender_repo=None, attributes="ensemble", every_sec=2
     run_dir = Path(run_dir)
     doc = json.loads((run_dir / "analytics.json").read_text(encoding="utf-8"))
     tb = json.loads((run_dir / "track_boxes.json").read_text(encoding="utf-8"))
-    gender_repo = gender_repo or doc["config"].get("gender_model")
+    load = checkpoint_args(doc["config"], gender_repo, attributes)
+    checkpoint = load.get("gender_repo") or load.get("gender_ckpt")
     device = _device(device)
-    gender_model, age_model, clip_meta = load_classifiers(gender_repo=gender_repo, attributes=attributes,
-                                                          device=device, say=say)
+    gender_model, age_model, clip_meta = load_classifiers(**load, attributes=attributes, device=device, say=say)
     t0 = time.time()
     due, skipped = schedule(tb, every_sec, max_overlap)
     votes = classify(video, due, gender_model, age_model, say=say)
@@ -312,7 +331,8 @@ def relabel(run_dir, video, gender_repo=None, attributes="ensemble", every_sec=2
 
     meta = dict(doc["meta"])
     config = dict(doc["config"])
-    config.update({"attributes": attributes, "gender_model": gender_repo, "age_model": None,
+    config.update({"attributes": attributes, "gender_model": checkpoint, "gender_checkpoint": checkpoint,
+                   "age_model": None,
                    "min_gender_conf": min_gender_conf, "min_age_conf": min_age_conf,
                    "relabel": {"every_sec": every_sec, "window_sec": window_sec, "max_overlap": max_overlap,
                                "votes": sum(len(v) for v in votes.values()), "skipped_overlap": skipped}})

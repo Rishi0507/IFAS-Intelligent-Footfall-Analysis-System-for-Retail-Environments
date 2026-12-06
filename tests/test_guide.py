@@ -3,6 +3,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -111,6 +113,8 @@ def test_an_empty_run_still_gives_a_guide():
 
 
 def test_guide_endpoint_writes_one_for_old_runs(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
     import app.server as server
     from fastapi.testclient import TestClient
     run = tmp_path / "old"
