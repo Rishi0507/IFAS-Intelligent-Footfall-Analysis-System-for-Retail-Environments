@@ -4,7 +4,7 @@ The research paper for this project, in IEEE conference format.
 
 | File | What it is |
 | :--- | :--- |
-| `ifas.pdf` | The built paper. It predates the held-out/CCTV-label subsection and the zone-occupancy section now in `ifas.tex`: rebuild it (below) |
+| `ifas.pdf` | The built paper, from `ifas.tex` as of 2026-10-26 (13 pages, including the held-out/CCTV-label subsection and the zone-occupancy section). Rebuild it (below) after changing the source |
 | `ifas.tex` | The source. Diagrams and the algorithm are written in this file; it inputs `sections/cctv.tex` (Experiments) and `sections/rq4.tex` (zone occupancy) |
 | `refs.bib` | The references, including the ones the research sections cite |
 | `figures/make_figures.py` | Draws all six plots as vector PDFs, plus the RQ figures and the number files `figures/rq3_numbers.tex`, `rq4_numbers.tex` and `attr_numbers.tex` once their results exist |
