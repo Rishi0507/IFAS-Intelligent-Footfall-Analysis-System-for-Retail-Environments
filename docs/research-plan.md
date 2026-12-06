@@ -285,7 +285,7 @@ Everything that can be done without new footage, labels or a GPU is done and cov
 | B7 | Done | `src/research/stats.py`, with `ci`, `grouped_bootstrap_ci`, `accuracy`, `one_vs_rest_mA`, `ordinal_metrics` and `auc` added below the existing functions for the RQ1 and RQ3 scripts. Tests: `tests/test_research_stats.py` |
 | B8 | Done | tests above, with `tests/test_research_degrade.py`, `test_research_spectrum.py` and `test_research_mars.py` |
 | S2 | **Needs people** | Label in the labelling page; `scripts/research/agreement.py` for kappa; save agreed labels as `labels_final.json` |
-| S3 | A's part drafted, **needs results** | `paper/sections/system.tex`, `rq3.tex`, `ethics.tex`, `limitations.tex`, built on their own by `paper/draft_personA.tex`. Every RQ3 number is a `\rqthree{task}{key}` macro that `make_figures.py` writes to `figures/rq3_numbers.tex` from `rq3_pooling.json`; missing numbers print as **??**, and the sentences that depend on the outcome are marked TODO. B's part and the joint parts wait for RQ1 and RQ2 results |
+| S3 | A's part drafted, **needs results** | `paper/sections/system.tex`, `rq3.tex`, `ethics.tex`, `limitations.tex`, built on their own by `paper/draft_personA.tex`. Every RQ3 number is a `\rqthree{task}{key}` macro that `make_figures.py` writes to `figures/rq3_numbers.tex` from `rq3_pooling.json`; missing numbers print as **??**, and the sentences that depend on the outcome are marked TODO. B's part and the joint parts are drafted in `paper/ifas.tex` (branch `paper/rq-rewrite`): Introduction, Related Work, Data, RQ1, RQ2, Conclusion, abstract; 8 pages with references, the old system and training studies in an appendix after them. RQ1's degraded-PETA numbers and RQ2's training results print as **??** until `rq1_gap.json` has the degraded rows and `rq2_adaptation.json` exists (`\rqone`, `\rqtwo` from `figures/rq1_numbers.tex`, `rq2_numbers.tex`) |
 | S4 | Partly | Field check re-run (B1). Gender test result, stage 2 and seeds come with B6 |
 
 Two additions beyond the original task list:
@@ -418,9 +418,10 @@ YOLOv8s and every fix above has not been completed yet (about two hours on a lap
 the seat and per-person numbers here describe the earlier run (YOLOv8n with tiles, ViT and SVMs), and
 the classifier comparison re-scores that run's crops.
 
-**In the paper.** `paper/ifas.tex` reports this section as *Held-out Identities and CCTV Labels*
-(`paper/sections/cctv.tex`), with every number written by `make_figures.py` into
-`figures/attr_numbers.tex`, and includes the zone-occupancy study (`sections/rq4.tex`).
+**In the paper.** `paper/ifas.tex` reports this section in RQ1 (`paper/sections/rq1.tex`: what went
+wrong, boxes that change hands) and RQ2 (`paper/sections/rq2.tex`: which classifier, "not sure"), with
+every number written by `make_figures.py` into `figures/attr_numbers.tex`, and includes the
+zone-occupancy study (`sections/rq4.tex`).
 
 **Before and after, per person.** `scripts/research/label_check.py` scores the label each person ends
 up with in a run (after pooling and "not sure") against labelled people. On the earlier run, before the

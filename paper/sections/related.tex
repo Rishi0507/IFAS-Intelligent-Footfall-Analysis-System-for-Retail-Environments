@@ -1,0 +1,48 @@
+% Related work (task S3, Person B), condensed from the system paper and
+% extended with adaptation, video attributes and occupancy. Every citation is
+% in refs.bib; add the cross-domain PAR benchmarks of docs/research-plan.md
+% Section 7 once their entries are checked.
+\section{Related Work}
+\label{sec:related}
+
+\emph{Pedestrian attributes and how they are scored.} PETA~\cite{deng2014peta}
+gathers 19,000 crops of 8,705 people from ten surveillance datasets with 65
+attributes, gender and age group among them. Its baseline scores colour and
+texture histograms~\cite{swain1991color,ojala2002lbp} with one SVM per
+attribute~\cite{cortes1995svm} and reports mean accuracy (mA), the mean of the
+accuracies on positive and negative examples. Jia et
+al.~\cite{jia2021rethinking} showed that the standard PETA partition puts
+images of the same person in training and test, which inflates reported
+results, and proposed identity-disjoint splits. Vision
+transformers~\cite{dosovitskiy2021vit} pretrained on ImageNet are now a common
+starting point; fine-tuning them after a linear probe distorts the pretrained
+features less than fine-tuning from a random head~\cite{kumar2022finetuning}.
+CLIP~\cite{radford2021clip} learns images jointly with text and can classify
+without training by comparing an image with the embeddings of prompts.
+
+\emph{Closing a domain gap without target labels.} Fourier domain adaptation
+(FDA)~\cite{yang2020fda} swaps the low-frequency part of a source image's
+amplitude spectrum with that of an unlabelled target image and keeps the
+phase, so the source takes on the target's colour and lighting but keeps its
+content. It needs no extra network or adversarial training, and was proposed
+for semantic segmentation; we found no application to attribute recognition.
+Augmenting with the degradations a target camera causes is the simplest
+alternative.
+
+\emph{Attributes from video, and which frames count.} MARS~\cite{zheng2016mars}
+provides tracklets from a detector and tracker, and its attribute
+labels~\cite{chen2019temporal} made video attribute recognition a task of its
+own, usually solved by learning attention over frames from video labels. In
+face and person recognition, quality-aware aggregation weighs frames by a
+learned quality score~\cite{liu2017qan,gong2019cfan}. We test weights from
+\emph{measured} image quality, which need no video labels, against such a
+learned baseline.
+
+\emph{Detection, tracking and occupancy.} One-stage
+detectors~\cite{redmon2016yolo,jocher2023yolov8} make detection cheap, slicing
+the image into tiles helps them find small people~\cite{akyon2022sahi}, and
+simple IoU association tracks well when detection is
+reliable~\cite{bewley2016sort}. Occupancy of fixed places is well studied for
+parking, where each space is classified from its image
+patch~\cite{almeida2015pklot}; we derive seat state from person detections and
+model stay lengths with the Kaplan--Meier estimator~\cite{kaplan1958}.
