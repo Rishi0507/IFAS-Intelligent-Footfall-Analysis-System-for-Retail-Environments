@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.inference.pipeline import process_video  # noqa: E402
+from src.inference.pipeline import print_progress, process_video  # noqa: E402
 
 VIDEO_SUFFIXES = {".mp4", ".mov", ".avi", ".mkv", ".m4v", ".mpg", ".mpeg", ".webm"}
 
@@ -121,7 +121,7 @@ def main():
                 device=a.device, write_video=not a.no_video, captured_at=when,
                 site=a.site, camera=a.camera, source_name=video.name,
                 export_crops=a.export_crops,
-                progress=lambda **kw: print(f"    {kw.get('stage')}: {kw.get('pct')}%", end="\r"),
+                progress=print_progress,
             )
             k = doc["kpis"]
             print(f"    {k['visitors']} visitors, {doc['meta']['duration_sec']:.0f}s of footage")

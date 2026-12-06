@@ -105,6 +105,8 @@ def test_snap_cuts_one_box_out_of_the_frame(video, tmp_path):
 # --------------------------------------------------------------- endpoints
 @pytest.fixture
 def client(tmp_path, monkeypatch, video):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
     import app.server as server
     from fastapi.testclient import TestClient
     runs = tmp_path / "runs"
