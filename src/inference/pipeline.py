@@ -466,6 +466,9 @@ def process_video(video_path, out_dir, gender_ckpt=None, gender_repo=None,
         "quality_model": quality_model_src,
         "iou_thresh": 0.3,
         "gender_model": gender_repo or (str(gender_ckpt) if gender_ckpt else None),
+        # What to load to classify the run again (relabel.py). make_model_card
+        # turns gender_model into a description once CLIP is in use.
+        "gender_checkpoint": gender_repo or (str(gender_ckpt) if gender_ckpt else None),
         "age_model": str(age_bundle) if age_bundle else None,
     }
     model_card = make_model_card(config, attributes, gender_model, age_model, clip_meta)
@@ -803,6 +806,13 @@ def _draw(cv2, frame, matched, min_gender_conf=0.0, min_age_conf=0.0):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
 
 
+def print_progress(**kw):
+    """One status line, rewritten in place. Some stages have no percentage."""
+    pct = kw.get("pct")
+    line = f"  {kw.get('stage')}" + (f": {pct}%" if pct is not None else "")
+    print(line.ljust(40), end="\r", flush=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--video", required=True)
@@ -888,7 +898,7 @@ def main():
             vote_spread=not a.no_vote_spread, max_vote_gap_sec=a.max_vote_gap_sec,
             max_vote_overlap=a.max_vote_overlap, min_gender_conf=a.min_gender_conf,
             min_age_conf=a.min_age_conf,
-            progress=lambda **kw: print(f"  {kw.get('stage')}: {kw.get('pct')}%", end="\r"),
+            progress=print_progress,
         )
     except ValueError as exc:
         raise SystemExit(str(exc))
