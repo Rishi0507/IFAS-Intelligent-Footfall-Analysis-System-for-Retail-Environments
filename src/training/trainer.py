@@ -49,29 +49,40 @@ def evaluate(model, loader, device):
 def train_phase(model, train_loader, val_loader, device, phase_name,
                 epochs, head_lr, backbone_lr, freeze,
                 weight_decay=0.01, warmup_ratio=0.1, grad_clip=1.0,
-                fp16=True, log_every=50, output_dir=".", best_acc=0.0):
+                fp16=True, log_every=50, output_dir=".", best_acc=0.0, grad_accum=1):
+    """`grad_accum` > 1 takes one optimizer step per that many batches, so a
+    small GPU trains with the same effective batch (loader batch x grad_accum).
+    With 1 every batch is a step, as before."""
     if freeze: model.freeze_backbone(); print(f"[{phase_name}] FROZEN, head only")
     else: model.unfreeze_backbone(); print(f"[{phase_name}] UNFROZEN, full fine-tune")
     opt = torch.optim.AdamW(model.param_groups(head_lr, backbone_lr), weight_decay=weight_decay)
-    total = epochs * len(train_loader); warmup = int(warmup_ratio * total)
+    accum = max(1, int(grad_accum))
+    per_epoch = len(train_loader) // accum      # optimizer steps; a partial group at the end is dropped
+    total = epochs * per_epoch; warmup = int(warmup_ratio * total)
     sched = _cosine_with_warmup(opt, warmup, total)
     scaler = torch.amp.GradScaler("cuda", enabled=(fp16 and device=="cuda"))
     step, t0, history = 0, time.time(), []
     for ep in range(epochs):
         model.train(); rloss, rcorr, rtot = 0.0, 0, 0
-        for imgs, labs in train_loader:
+        opt.zero_grad(set_to_none=True)
+        for i, (imgs, labs) in enumerate(train_loader):
+            if i >= per_epoch * accum:
+                break
             imgs, labs = imgs.to(device), labs.to(device)
-            opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", enabled=(fp16 and device=="cuda")):
                 logits = model(imgs)
                 loss = nn.functional.cross_entropy(logits, labs)
-            scaler.scale(loss).backward(); scaler.unscale_(opt)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
-            scaler.step(opt); scaler.update(); sched.step(); step += 1
+            scaler.scale(loss / accum).backward()
             rloss += loss.item()*imgs.size(0)
             # Running accuracy from this step's logits: a second forward pass here
             # used to cost about a third of the training time.
             rcorr += int((logits.detach().argmax(-1)==labs).sum()); rtot += imgs.size(0)
+            if (i + 1) % accum:
+                continue
+            scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+            scaler.step(opt); scaler.update(); sched.step(); step += 1
+            opt.zero_grad(set_to_none=True)
             if step % log_every == 0:
                 eta = (time.time()-t0)/step*(total-step)
                 print(f"  [{phase_name}] ep{ep+1}/{epochs} step {step}/{total} "
