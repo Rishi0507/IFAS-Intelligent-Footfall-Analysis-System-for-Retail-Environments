@@ -20,6 +20,9 @@ dies can simply be restarted.
     python -m src.research.rq2 train     --condition degrade --seed 0 --split split.csv \\
                                          --peta-root PETA --out runs/
     python -m src.research.rq2 aggregate --runs runs/ --out paper/results/rq2_adaptation.json
+
+On a GPU with about 6 GB, keep the recipe's batch of 64 and split each step:
+`train ... --grad-accum 4` trains 64 images per step as four passes of 16.
 """
 from __future__ import annotations
 import argparse
@@ -40,7 +43,10 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
 # the learning-rate study converged within 4 epochs, and 15 runs must fit Colab.
 DEFAULTS = dict(epochs_a=4, head_lr_a=1e-3, epochs_b=5, head_lr_b=1e-5, backbone_lr_b=1e-5,
                 weight_decay=0.3, warmup_ratio=0.2, batch_size=64, eval_batch_size=128,
-                num_workers=2, fda_beta=0.01, degrade_p=0.5, split_column="split_identity")
+                num_workers=2, fda_beta=0.01, degrade_p=0.5, split_column="split_identity",
+                # batch_size is images per optimizer step; grad_accum splits each step
+                # into that many passes, so a 6 GB GPU trains the same recipe.
+                grad_accum=1)
 
 
 def run_name(condition, seed):
@@ -143,6 +149,8 @@ def train_run(condition, seed, split_csv, peta_root, out_dir, fda_dir=None, eval
     from src.training.transforms import build_transforms
 
     cfg = {**DEFAULTS, **overrides}
+    if cfg["batch_size"] % cfg["grad_accum"]:
+        raise ValueError(f"batch_size {cfg['batch_size']} must be a multiple of grad_accum {cfg['grad_accum']}")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     name = run_name(condition, seed)
@@ -162,7 +170,7 @@ def train_run(condition, seed, split_csv, peta_root, out_dir, fda_dir=None, eval
     val_items, _ = peta_items(split_csv, peta_root, "val", col)
     test_items, test_ids = peta_items(split_csv, peta_root, "test", col)
     g = torch.Generator().manual_seed(seed)
-    train_loader = DataLoader(LabelledImages(train_items, train_tf), batch_size=cfg["batch_size"],
+    train_loader = DataLoader(LabelledImages(train_items, train_tf), batch_size=cfg["batch_size"] // cfg["grad_accum"],
                               shuffle=True, generator=g, num_workers=cfg["num_workers"],
                               pin_memory=(device == "cuda"), drop_last=True)
     val_loader = DataLoader(LabelledImages(val_items, val_tf), batch_size=cfg["eval_batch_size"],
@@ -171,7 +179,7 @@ def train_run(condition, seed, split_csv, peta_root, out_dir, fda_dir=None, eval
     ckpt = out_dir / f"_ckpt_{name}"
     model = GenderClassifier().to(device)
     common = dict(weight_decay=cfg["weight_decay"], warmup_ratio=cfg["warmup_ratio"],
-                  fp16=(device == "cuda"), output_dir=str(ckpt))
+                  fp16=(device == "cuda"), output_dir=str(ckpt), grad_accum=cfg["grad_accum"])
     best, hist_a = train_phase(model, train_loader, val_loader, device, "probe", cfg["epochs_a"],
                                cfg["head_lr_a"], 0.0, freeze=True, **common)
     best, hist_b = train_phase(model, train_loader, val_loader, device, "finetune", cfg["epochs_b"],
@@ -270,6 +278,11 @@ def main():
     t.add_argument("--epochs-b", type=int, default=DEFAULTS["epochs_b"])
     t.add_argument("--split-column", default=DEFAULTS["split_column"])
     t.add_argument("--keep-checkpoint", action="store_true")
+    t.add_argument("--batch-size", type=int, default=DEFAULTS["batch_size"],
+                   help="images per optimizer step (the recipe's 64; keep it for comparable runs)")
+    t.add_argument("--grad-accum", type=int, default=DEFAULTS["grad_accum"],
+                   help="split each step into this many passes, for a small GPU: 4 trains 64 as 4 x 16")
+    t.add_argument("--eval-batch-size", type=int, default=DEFAULTS["eval_batch_size"])
     a = sub.add_parser("aggregate")
     a.add_argument("--runs", required=True)
     a.add_argument("--out", required=True)
@@ -284,7 +297,8 @@ def main():
         packs = dict(x.split("=", 1) for x in args.pack)
         train_run(args.condition, args.seed, args.split, args.peta_root, args.out, fda_dir=args.fda_dir,
                   eval_packs=packs, keep_checkpoint=args.keep_checkpoint, epochs_b=args.epochs_b,
-                  split_column=args.split_column)
+                  split_column=args.split_column, batch_size=args.batch_size, grad_accum=args.grad_accum,
+                  eval_batch_size=args.eval_batch_size)
     else:
         out = aggregate(args.runs)
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
