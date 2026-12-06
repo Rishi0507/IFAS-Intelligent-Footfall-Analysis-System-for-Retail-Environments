@@ -27,6 +27,16 @@
   \item \emph{The tracker.} Pooling is only as good as the track it pools. The
         tracker has no appearance model, so two people who cross paths can swap
         tracks, and a pooled label can then mix two people.
-  % Person B: add the RQ1 and RQ2 limitations here (PETA split, single store as
-  % FDA target, seeds).
+  % RQ1 and RQ2 (Person B).
+  \item \emph{One held-out PETA subset.} The released models are tested on CUHK
+        alone, which does not identify people, and that the gender network
+        never trained on it is inferred from its behaviour, not from a log.
+  \item \emph{One room, AI labels.} The CCTV results of RQ1 and RQ2 come from one
+        lecture room, labelled by an AI annotator; nearly everyone in it is 16 to
+        30. Human labels and other cameras may change the ranking of the
+        classifiers, and age is barely tested.
+  \item \emph{Synthetic degradations, few seeds.} The degradation suite imitates
+        CCTV one effect at a time, while real footage combines them. Three seeds
+        show whether a gain is stable, not how large it is precisely, and FDA is
+        tried with one pool of target images and one $\beta$.
 \end{itemize}

@@ -1,0 +1,128 @@
+% RQ2: closing the gap without target labels (task S3, Person B). Inference
+% fixes are measured (\attr, figures/attr_numbers.tex); the training conditions
+% come from results/rq2_adaptation.json (\rqtwo, figures/rq2_numbers.tex) and
+% print as ?? until the runs exist:
+%   python -m src.research.rq2 train --condition <c> --seed <k> ... (--grad-accum 4 on 6 GB)
+%   python -m src.research.rq2 aggregate --runs runs/ --out paper/results/rq2_adaptation.json
+%   python paper/figures/make_figures.py
+% Then add figures/rq2_adaptation.pdf and state whether H2's label-free half holds.
+% TODO (Person B): the FDA target images. Say what they are only once the
+% authors agree what the paper may say about them; until then the \todo below
+% stays in the PDF.
+
+\providecommand{\rqtwo}[1]{%
+  \ifcsname rq2/#1\endcsname\csname rq2/#1\endcsname\else\textbf{??}\fi}
+\providecommand{\attr}[1]{%
+  \ifcsname attr/#1\endcsname\csname attr/#1\endcsname\else\textbf{??}\fi}
+\InputIfFileExists{figures/rq2_numbers.tex}{}{}
+\InputIfFileExists{figures/attr_numbers.tex}{}{}
+
+\section{RQ2: Closing the Gap Without Target Labels}
+\label{sec:rq2}
+Labelling footage from every new camera does not scale, so we look for fixes
+that need none. Some change what runs at inference, and we measure them on the
+lecture room. Others change how the gender network is trained; for those our
+hypothesis (H2) is that FDA recovers a large share of what supervised
+fine-tuning on labelled target crops would, at no labelling cost. This paper
+covers the label-free half of that comparison.
+
+\subsection{At Inference}
+\label{sec:rq2-inference}
+\emph{A second opinion.} Table~\ref{tab:cctv} compares the fine-tuned ViT, CLIP
+used zero-shot, and their average. The ViT is best on PETA's small crops and
+CLIP on the lecture room's larger ones; their average is the best on both,
+with a balanced accuracy of \attr{gender/cuhk/ensemble/bal} on CUHK against
+\attr{gender/cuhk/vit/bal} for the ViT, and an accuracy of
+\attr{gender/room/ensemble/acc} on the lecture room against
+\attr{gender/room/vit/acc}. For age, CLIP with four coarse prompts (a young
+person, an adult, a middle-aged person, an old person) reaches a balanced
+accuracy of \attr{age/peta/clip/bal} on PETA's held-out identities, against
+\attr{age/cuhk/svm/bal} for the SVMs on CUHK, and \attr{age/room/clip/acc}
+against \attr{age/room/svm/acc} on the lecture room. Logistic heads fitted on
+CLIP features of PETA's training people did worse on the lecture room than the
+prompts did: PETA's small, standing pedestrians do not look like seated people
+seen from the ceiling.
+
+\begin{table}[t]
+\caption{Gender and age per person. PETA columns use human labels on people
+the models never trained on; lecture-room columns use the AI annotator's
+labels.}
+\label{tab:cctv}
+\centering
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Task & Model & PETA & Lecture room \\
+\midrule
+Gender & Fine-tuned ViT      & \attr{gender/cuhk/vit/bal}      & \attr{gender/room/vit/acc} \\
+       & CLIP zero-shot      & \attr{gender/cuhk/clip/bal}     & \attr{gender/room/clip/acc} \\
+       & Average of the two  & \attr{gender/cuhk/ensemble/bal} & \attr{gender/room/ensemble/acc} \\
+Age    & Colour/texture SVMs & \attr{age/cuhk/svm/bal}         & \attr{age/room/svm/acc} \\
+       & CLIP zero-shot      & \attr{age/peta/clip/bal}        & \attr{age/room/clip/acc} \\
+\midrule
+\multicolumn{4}{@{}l}{PETA: balanced accuracy on CUHK test images, except CLIP}\\
+\multicolumn{4}{@{}l}{age: all test identities. Lecture room: accuracy.}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Better votes.} The fixes for the other causes of RQ1 are now the
+pipeline's defaults (Section~\ref{sec:system}): votes spread over the whole
+stay, no votes on crops that show two people, and a stricter IoU of 0.5 for
+continuing a track in crowded rooms.
+
+\emph{Saying ``not sure''.} Leaving people whose pooled confidence is below a
+threshold without a label trades coverage for accuracy. On the lecture room,
+the averaged gender model at a threshold of 0.6 labels
+\attr{gender/room/ensemble/kept0.6}\% of people with
+\attr{gender/room/ensemble/acc0.6}\% accuracy, and CLIP age at 0.4 labels
+\attr{age/room/clip/kept0.4}\% with \attr{age/room/clip/acc0.4}\%. A dashboard
+that shows ``not sure'' is more honest than one that guesses.
+
+\subsection{In Training}
+\label{sec:rq2-training}
+We retrain the gender network on PETA's identity-disjoint training split under
+four conditions, with three seeds each.
+\begin{itemize}
+  \item \emph{Baseline.} The released recipe~\cite{kumar2022finetuning}: four
+        epochs of the linear head alone, then five of the whole network, with
+        AdamW~\cite{loshchilov2019adamw}, weight decay 0.3, a 20\% warm-up into
+        cosine decay~\cite{loshchilov2017sgdr} and 64 images per step.
+  \item \emph{Degradation.} With probability 0.5, each training image gets one
+        degradation of RQ1's suite, of any kind and level.
+  \item \emph{FDA.} Each training image takes the low-frequency amplitude of a
+        random unlabelled target image~\cite{yang2020fda}, in a band set by
+        $\beta=0.01$ at the network's $224\times224$ input, and keeps its own
+        phase.\todo{describe the target images}
+  \item \emph{FDA and degradation}, both of the above.
+\end{itemize}
+Each run keeps the epoch with the best validation accuracy and is tested on the
+held-out test people, clean and under each of the 17 degradations of RQ1.
+Table~\ref{tab:rq2} reports balanced accuracy as the mean and standard
+deviation over seeds; the degraded column first averages the 17 cells within
+each seed. Against the baseline with the same seed, each condition gets a
+McNemar test~\cite{mcnemar1947} on the clean test images.
+
+\begin{table}[t]
+\caption{Gender balanced accuracy on held-out PETA people, mean $\pm$ sd over
+seeds. The last column is the mean gain on the clean test over the baseline,
+and in how many seeds it is significant (McNemar, $p<0.05$).}
+\label{tab:rq2}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Clean & Degraded & Gain (seeds) \\
+\midrule
+Baseline          & \rqtwo{baseline/clean}    & \rqtwo{baseline/degraded}    & -- \\
+Degradation       & \rqtwo{degrade/clean}     & \rqtwo{degrade/degraded}     & \rqtwo{degrade/diff} (\rqtwo{degrade/sig}) \\
+FDA               & \rqtwo{fda/clean}         & \rqtwo{fda/degraded}         & \rqtwo{fda/diff} (\rqtwo{fda/sig}) \\
+FDA + degradation & \rqtwo{fda+degrade/clean} & \rqtwo{fda+degrade/degraded} & \rqtwo{fda+degrade/diff} (\rqtwo{fda+degrade/sig}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Answer so far.} At inference, yes, in part: a zero-shot second opinion
+and better votes raise per-person gender accuracy on CCTV without a single
+target label, and an explicit ``not sure'' buys more. Whether training-time
+adaptation adds to this waits for the runs of Table~\ref{tab:rq2}.
+\todo{run the 12 training runs and complete this answer}

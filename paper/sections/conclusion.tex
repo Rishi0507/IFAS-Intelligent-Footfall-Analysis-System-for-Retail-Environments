@@ -1,0 +1,18 @@
+% Conclusion (task S3, Person B). Rewrite the RQ2 and RQ3 sentences once their
+% results exist.
+\section{Conclusion}
+\label{sec:conclusion}
+We asked which of a footfall system's numbers hold up on CCTV. The reported
+accuracies of its attribute models did not: on a PETA subset they never
+trained on, the gender network stays useful and the age SVMs are at chance
+(RQ1). On a crowded lecture room, the errors came as much from when the system
+voted, what its tracks held and what its crops showed as from the classifiers,
+and fixes that need no target labels (a zero-shot CLIP opinion, votes spread
+over the stay, stricter tracking and an explicit ``not sure'') raised gender
+accuracy from \attr{gender/room/vit/acc} to \attr{gender/room/ensemble/acc},
+and to \attr{gender/room/ensemble/acc0.6}\% on the
+\attr{gender/room/ensemble/kept0.6}\% of people it still labels (RQ2). Head counts from a crowded room inflate several-fold,
+while seat occupancy, which needs no identity, holds up (RQ4). Whether
+training-time adaptation and quality-weighted pooling add to this is set up,
+with its protocol, and waits for its runs (RQ2, RQ3). The code, and a script
+that writes every number in this paper from its results file, are open.

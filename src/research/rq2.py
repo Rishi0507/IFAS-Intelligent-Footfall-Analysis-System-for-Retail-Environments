@@ -240,6 +240,14 @@ def aggregate(runs_dir, baseline="baseline"):
         for c in cell_names:
             m, sd = mean_sd([s["test"][c]["balanced_accuracy"] for s in seeds.values()])
             row["test"][c] = {"balanced_accuracy_mean": round(m, 4), "balanced_accuracy_sd": round(sd, 4)}
+        degraded = [c for c in cell_names if c != "clean"]
+        if degraded:
+            # One number for "under CCTV degradation": the mean over every degraded
+            # cell within each seed, then mean and sd over seeds.
+            m, sd = mean_sd([float(np.mean([s["test"][c]["balanced_accuracy"] for c in degraded]))
+                             for s in seeds.values()])
+            row["degraded_mean"] = {"balanced_accuracy_mean": round(m, 4), "balanced_accuracy_sd": round(sd, 4),
+                                    "cells": len(degraded)}
         for pk in sorted({k for s in seeds.values() for k in s.get("packs", {})}):
             vals = [s["packs"][pk]["balanced_accuracy"] for s in seeds.values() if pk in s.get("packs", {})]
             m, sd = mean_sd(vals)

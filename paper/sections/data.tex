@@ -1,0 +1,44 @@
+% Data (task S3, Person B). Every dataset the RQ sections use, and what each is
+% used for. Keep the roles in docs/research-data.md in step with this.
+% TODO (Person B): describe the unlabelled target-camera images that FDA uses
+% (Section rq2) only once the authors have agreed what the paper may say about
+% them.
+
+\providecommand{\rqone}[1]{%
+  \ifcsname rq1/#1\endcsname\csname rq1/#1\endcsname\else\textbf{??}\fi}
+\providecommand{\rqfour}[1]{%
+  \ifcsname rq4/#1\endcsname\csname rq4/#1\endcsname\else\textbf{??}\fi}
+\InputIfFileExists{figures/rq1_numbers.tex}{}{}
+\InputIfFileExists{figures/rq4_numbers.tex}{}{}
+
+\section{Data}
+\label{sec:data}
+\emph{PETA}~\cite{deng2014peta} provides the training data. We keep its gender
+label and four age groups (16--30, 31--45, 46--60 and over 60), and split it by
+person, so that no one appears in more than one of training, validation and
+test~\cite{jia2021rethinking}. RQ2 trains and tests on this split.
+
+\emph{Held-out PETA.} The released models were trained before that split
+existed, so for them we use PETA's CUHK subset, 4,563 images, which neither of
+them trained on. The age SVMs' data loader did not read CUHK, which labels its
+images by file name rather than by person (Appendix~\ref{app:age}). For the
+gender network we checked: it is right on \rqone{stage1/others/acc}\% of
+\rqone{stage1/others/n} random images from the other nine subsets, with a mean
+confidence near 1, and on \rqone{stage1/cuhk/acc}\% of \rqone{stage1/cuhk/n}
+CUHK images, which is how a fine-tuned network behaves on images it did and did
+not train on.\todo{confirm against the stage-1 training log}
+Since CUHK does not identify people, its intervals resample images.
+
+\emph{Lecture room.} A \rqfour{duration-min}-minute recording from a ceiling
+camera in a college lecture room, 1080p, with about forty seated students
+seen from above and behind, up to \rqfour{peak-people-in-frame} of them in
+view at once. It is test data only: no model trains on it, it is not
+released, and no figure shows it. An AI annotator labelled the gender and age
+group of each track the pipeline classified, from contact sheets of its crops,
+and marked people it could not judge (two people in the crops, only hands
+visible) as unsure. These labels compare models on the same people; they are
+not human ground truth, and are to be confirmed by two human
+annotators.\todo{human labels for the lecture room} Almost every labelled
+person is 16 to 30, so age results there test that group only.
+
+RQ3's clips and labels are described in Section~\ref{sec:rq3}.
