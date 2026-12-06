@@ -178,14 +178,14 @@ it. RQ2 and RQ3 need a GPU and labelled clips; Section 8 of
 
 ```bash
 python -m app.server                     # http://127.0.0.1:8000
-python scripts/generate_demo_run.py      # optional: a synthetic store run as well
+python scripts/generate_demo_run.py      # a synthetic run, so it opens without weights or footage
 ```
 
-The repository ships one real run, `outputs/runs/djsce-cr22-3m00s-3m40s/`: 40 seconds
-of the lecture-room recording (3:00 to 3:40), labelled with the ViT and CLIP averaged
-from votes through each person's stay. Its annotated video is `video.mp4` in that
-folder. It needs no model weights to open. Seat and table occupancy is still computed
-(`src/inference/zones.py`, RQ4) but is not shown in the workbench.
+The repository ships no footage. Process a recording you have permission to use
+(see [Data, consent and ethics](#data-consent-and-ethics)), or generate the
+synthetic run above, and it appears in the workbench's run picker. Seat and table
+occupancy is still computed (`src/inference/zones.py`, RQ4) but is not shown in
+the workbench.
 
 Two panels. **Insights** is for the owner: one card per claim (how busy it was,
 seats, where people went, who visited, arrivals, stops, waits) with one figure,
