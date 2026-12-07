@@ -90,9 +90,11 @@ four conditions, with three seeds each.
   \item \emph{Degradation.} With probability 0.5, each training image gets one
         degradation of RQ1's suite, of any kind and level.
   \item \emph{FDA.} Each training image takes the low-frequency amplitude of a
-        random unlabelled target image~\cite{yang2020fda}, in a band set by
-        $\beta=0.01$ at the network's $224\times224$ input, and keeps its own
-        phase.\todo{describe the target images}
+        random unlabelled target image~\cite{yang2020fda} and keeps its own
+        phase. The swapped band is the centred square of the amplitude spectrum
+        with half-width $\lfloor \beta \cdot 224 \rfloor$ frequencies at the
+        network's $224\times224$ input; with $\beta=0.01$ that is the
+        $5\times5$ lowest frequencies.\todo{describe the target images}
   \item \emph{FDA and degradation}, both of the above.
 \end{itemize}
 Each run keeps the epoch with the best validation accuracy and is tested on the

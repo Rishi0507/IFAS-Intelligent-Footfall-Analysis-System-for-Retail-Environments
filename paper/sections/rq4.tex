@@ -29,7 +29,8 @@ For standing people the bottom centre of the box is the usual ground contact
 point, but a seated person's feet are hidden behind the desk, so the default is
 the point a fraction $\lambda$ of the way down the box,
 $a = \big(\tfrac{x_1+x_2}{2},\; y_1 + \lambda (y_2-y_1)\big)$ with
-$\lambda = 0.85$. The alternatives are the foot point, the centre, and the share
+$\lambda = 0.85$, where $(x_1, y_1)$ and $(x_2, y_2)$ are the top-left and
+bottom-right corners of the box in pixels and $y$ grows downwards. The alternatives are the foot point, the centre, and the share
 of the lower half of the box that overlaps the zone. An anchor inside several
 zones goes to the smallest, so a seat drawn inside a table wins.
 
@@ -51,10 +52,11 @@ that last rule every seat whose occupant was missed in the final seconds read
 as free.
 
 \emph{Which seat frees up next.} Stays from every seat feed one Kaplan--Meier
-estimate $\hat S(t)$~\cite{kaplan1958}, with censored stays counted as lasting
-at least as long as observed. For a seat taken for $e$ seconds, the expected
-remaining time is the mean residual life
-$m(e) = \int_e^\infty \hat S(u)\,du \,/\, \hat S(e)$, and the seat with the
+estimate $\hat S(t)$~\cite{kaplan1958} of the probability that a stay lasts
+longer than $t$ seconds, with censored stays counted as lasting at least as long
+as observed. For a seat taken for $e$ seconds, the expected remaining time is the
+mean residual life $m(e) = \int_e^\infty \hat S(u)\,du \,/\, \hat S(e)$, where $u$
+runs over stay lengths in seconds, and the seat with the
 smallest $m(e)$ is named next. We compare it with the rule a person would use,
 \emph{taken longest}, and with chance, causally: at each moment the estimate
 uses only stays that had ended by then. The analysis reports the seat taken

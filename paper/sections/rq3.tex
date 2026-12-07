@@ -79,7 +79,14 @@ z_i = W f_i + b, \qquad
                 {\sum_j \exp\left(v^{\top}\tanh z_j\right)}, \\
 \hat{y} = \arg\max_c \Big[\, U \sum\nolimits_i \alpha_i z_i + u \,\Big]_c,
 \end{gather}
-with $z_i \in \mathbb{R}^{32}$. The head is trained with class-balanced
+where $f_i \in \mathbb{R}^{D}$, with $D = 768$ for the ViT feature and $D = d$
+of Eq.~\eqref{eq:dim} for the age histograms; $W \in \mathbb{R}^{32 \times D}$ and
+$b \in \mathbb{R}^{32}$ map it to $z_i \in \mathbb{R}^{32}$; $\tanh$ acts on each
+entry; $v \in \mathbb{R}^{32}$ scores the frames, and $\alpha_i$ is frame $i$'s
+attention weight; $U \in \mathbb{R}^{|\mathcal{C}| \times 32}$ and
+$u \in \mathbb{R}^{|\mathcal{C}|}$ map the weighted sum to one score per class,
+and $[\cdot]_c$ is the score of class $c$. $W$, $b$, $v$, $U$ and $u$ are
+learned. The head is trained with class-balanced
 cross-entropy and Adam for 300 epochs with a weight decay of $10^{-3}$. It
 needs a label for every training person. Quality weighting needs only crops
 labelled right or wrong, and that difference in what each method asks for is

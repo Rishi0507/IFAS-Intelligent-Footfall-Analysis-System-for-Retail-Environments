@@ -342,8 +342,11 @@ other three. For every group we try two kernels: the histogram intersection kern
 \begin{equation}
   K(\mathbf{x},\mathbf{y}) = \sum_{i}\min(x_i, y_i),
 \end{equation}
-and the standard radial basis function (RBF) kernel with width parameter $\gamma$.
-The penalty $C$ is searched over $\{0.01, 0.1, 1, 10, 100\}$ for both kernels and
+where $\mathbf{x}$ and $\mathbf{y}$ are the feature vectors of two crops and $x_i$
+and $y_i$ their $i$-th entries, and the standard radial basis function (RBF) kernel
+$K(\mathbf{x},\mathbf{y}) = \exp\bigl(-\gamma \lVert \mathbf{x}-\mathbf{y} \rVert^2\bigr)$,
+whose width parameter $\gamma$ sets how fast similarity falls with distance.
+The penalty $C$, which sets how heavily the SVM punishes training errors, is searched over $\{0.01, 0.1, 1, 10, 100\}$ for both kernels and
 $\gamma$ over $\{0.001, 0.01, 0.1, 1\}$ for the RBF kernel, which gives 25 settings
 per group, and the one with the highest validation mean accuracy is kept. For a
 single attribute, mean accuracy is
