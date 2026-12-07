@@ -13,6 +13,9 @@ Each run writes two files to `out_dir`, and nothing else is kept unless asked:
                                   for paired tests between conditions
 
 `aggregate` turns a folder of runs into paper/results/rq2_adaptation.json.
+`evaluate` scores a kept checkpoint (`train --keep-checkpoint`, or the released
+model) on whole PETA subsets no run trained on, such as CUHK, and writes the
+same two files, so `aggregate` reads that folder too.
 Runs are skipped when their summary already exists, so a Colab session that
 dies can simply be restarted.
 
@@ -20,6 +23,9 @@ dies can simply be restarted.
     python -m src.research.rq2 train     --condition degrade --seed 0 --split split.csv \\
                                          --peta-root PETA --out runs/
     python -m src.research.rq2 aggregate --runs runs/ --out paper/results/rq2_adaptation.json
+    python -m src.research.rq2 evaluate  --ckpt runs/_ckpt_degrade_seed0/best --condition degrade \\
+                                         --seed 0 --images split_identity_all.csv --peta-root PETA \\
+                                         --subsets CUHK --out runs_cuhk/
 
 On a GPU with about 6 GB, keep the recipe's batch of 64 and split each step:
 `train ... --grad-accum 4` trains 64 images per step as four passes of 16.
@@ -98,6 +104,19 @@ def peta_items(split_csv, peta_root, split, column):
     from src.research.peta import read_split_csv
     root = Path(peta_root)
     rows = read_split_csv(split_csv, split, column=column)
+    return [(str(root / r["image"]), GENDER_TO_IDX[r["gender"]]) for r in rows], [r["image"] for r in rows]
+
+
+def subset_items(images_csv, peta_root, subsets):
+    """(path, label) rows of whole PETA subsets, in the CSV's order.
+
+    For subsets that no run trained on, such as CUHK: `split` leaves it out, and
+    `split --unidentified keep` lists it, every image with its gender.
+    """
+    import csv
+    root = Path(peta_root)
+    with open(images_csv, newline="", encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if r["subset"] in subsets and r["gender"] in GENDER_TO_IDX]
     return [(str(root / r["image"]), GENDER_TO_IDX[r["gender"]]) for r in rows], [r["image"] for r in rows]
 
 
@@ -218,6 +237,53 @@ def train_run(condition, seed, split_csv, peta_root, out_dir, fda_dir=None, eval
     return summary
 
 
+def evaluate_run(ckpt, condition, seed, images_csv, peta_root, out_dir, subsets=("CUHK",),
+                 device=None, eval_batch_size=128, num_workers=2, model=None, transform=None):
+    """Score a saved checkpoint on whole PETA subsets, clean and under every
+    degradation of the suite, with the test transform `train_run` uses.
+
+    Writes <condition>_seed<k>.json and .preds.gz in `train_run`'s format, so
+    `aggregate` reads a folder of them: mean and sd over seeds per cell, and
+    McNemar against the baseline of the same seed. `model` and `transform`
+    stand in for the checkpoint and its transform in tests.
+    """
+    import torch
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    name = run_name(condition, seed)
+    summary_path = out_dir / f"{name}.json"
+    if summary_path.exists():
+        print(f"[{name}] already done, skipping")
+        return json.loads(summary_path.read_text(encoding="utf-8"))
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+    t0 = time.time()
+    if model is None:
+        from src.training.model import GenderClassifier
+        model = GenderClassifier.load(ckpt, device=device)
+    if transform is None:
+        from src.training.transforms import build_transforms
+        _, transform = build_transforms(condition="baseline")
+    items, images = subset_items(images_csv, peta_root, set(subsets))
+    if not items:
+        raise ValueError(f"no labelled images of {sorted(subsets)} in {images_csv}")
+    labels = [lab for _, lab in items]
+    preds, results = {}, {}
+    for kind, level in cells():
+        ds = LabelledImages(items, transform, None if kind == "clean" else (kind, level))
+        p = predict(model, ds, device, eval_batch_size, num_workers)
+        preds[cell_name(kind, level)] = np.round(p, 4).tolist()
+        results[cell_name(kind, level)] = score(labels, p)
+        print(f"[{name}] {'+'.join(subsets)} {cell_name(kind, level):16} "
+              f"bal.acc {results[cell_name(kind, level)]['balanced_accuracy']:.4f}", flush=True)
+    summary = {"condition": condition, "seed": seed, "checkpoint": str(ckpt), "device": device,
+               "subsets": sorted(subsets), "test": results, "packs": {},
+               "total_sec": round(time.time() - t0)}
+    with gzip.open(out_dir / f"{name}.preds.gz", "wt", encoding="utf-8") as f:
+        json.dump({"test_images": images, "test_labels": labels, "test": preds, "packs": {}}, f)
+    summary_path.write_text(json.dumps(summary, indent=1), encoding="utf-8")   # written last
+    return summary
+
+
 def aggregate(runs_dir, baseline="baseline"):
     """Mean and sd over seeds per condition and test cell, plus each condition's
     difference from the baseline with the same seed (McNemar per seed on the
@@ -294,6 +360,15 @@ def main():
     t.add_argument("--grad-accum", type=int, default=DEFAULTS["grad_accum"],
                    help="split each step into this many passes, for a small GPU: 4 trains 64 as 4 x 16")
     t.add_argument("--eval-batch-size", type=int, default=DEFAULTS["eval_batch_size"])
+    e = sub.add_parser("evaluate", help="score a saved checkpoint on whole PETA subsets (CUHK)")
+    e.add_argument("--ckpt", required=True, help="a checkpoint folder: config.json, pytorch_model.bin")
+    e.add_argument("--condition", required=True, help="how it was trained, e.g. baseline, or released")
+    e.add_argument("--seed", type=int, required=True)
+    e.add_argument("--images", required=True, help="a split CSV that lists the subsets, with a subset column")
+    e.add_argument("--peta-root", required=True)
+    e.add_argument("--subsets", nargs="+", default=["CUHK"])
+    e.add_argument("--out", required=True)
+    e.add_argument("--eval-batch-size", type=int, default=DEFAULTS["eval_batch_size"])
     a = sub.add_parser("aggregate")
     a.add_argument("--runs", required=True)
     a.add_argument("--out", required=True)
@@ -314,6 +389,9 @@ def main():
                   eval_packs=packs, keep_checkpoint=args.keep_checkpoint, epochs_b=args.epochs_b,
                   split_column=args.split_column, batch_size=args.batch_size, grad_accum=args.grad_accum,
                   eval_batch_size=args.eval_batch_size)
+    elif args.cmd == "evaluate":
+        evaluate_run(args.ckpt, args.condition, args.seed, args.images, args.peta_root, args.out,
+                     subsets=args.subsets, eval_batch_size=args.eval_batch_size)
     else:
         out = aggregate(args.runs)
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

@@ -87,6 +87,45 @@ def test_aggregate_means_over_seeds_and_pairs_with_baseline(tmp_path):
     assert "vs_baseline" not in rows["baseline"]
 
 
+# ------------------------------------------------- scoring a kept checkpoint
+def _subset_csv(tmp_path, images):
+    """A CSV in make_peta_split's columns: the first eight images are CUHK."""
+    import csv
+    path = tmp_path / "all.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["image", "gender", "age", "subset", "pid", "split"])
+        for i, (p, lab) in enumerate(images):
+            w.writerow([Path(p).name, "male" if lab else "female", "", "CUHK" if i < 8 else "VIPeR", i, "test"])
+    return path
+
+
+def test_evaluate_scores_one_subset_in_every_cell_and_aggregates(tmp_path, images):
+    from src.research.rq2 import evaluate_run
+    csv_path, out = _subset_csv(tmp_path, images), tmp_path / "cuhk"
+    kw = dict(model=Brightness(), transform=to_tensor, device="cpu", num_workers=0)
+    for cond in ("baseline", "released"):
+        s = evaluate_run("unused", cond, 0, csv_path, tmp_path, out, **kw)
+    assert s["subsets"] == ["CUHK"] and s["test"]["clean"]["n"] == 8
+    assert list(s["test"]) == [cell_name(k, lvl) for k, lvl in cells()]
+    assert s["test"]["clean"]["balanced_accuracy"] == 1.0
+    with gzip.open(out / "released_seed0.preds.gz", "rt", encoding="utf-8") as f:
+        preds = json.load(f)
+    assert preds["test_images"] == [f"{i}.png" for i in range(8)]
+    rows = {r["condition"]: r for r in aggregate(out)["rows"]}
+    assert set(rows) == {"baseline", "released"}
+    assert rows["released"]["vs_baseline"][0]["clean_diff"] == 0
+    # a finished run is read back, not scored again
+    assert evaluate_run("unused", "released", 0, csv_path, tmp_path, out, model=None) == s
+
+
+def test_evaluate_refuses_a_subset_the_csv_does_not_list(tmp_path, images):
+    from src.research.rq2 import evaluate_run
+    with pytest.raises(ValueError, match="no labelled images"):
+        evaluate_run("unused", "baseline", 0, _subset_csv(tmp_path, images), tmp_path, tmp_path / "o",
+                     subsets=("MIT",), model=Brightness(), transform=to_tensor, device="cpu", num_workers=0)
+
+
 def test_train_run_skips_a_finished_run(tmp_path):
     pytest.importorskip("transformers")
     from src.research.rq2 import train_run
