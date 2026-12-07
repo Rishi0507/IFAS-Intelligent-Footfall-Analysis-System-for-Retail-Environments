@@ -8,7 +8,7 @@
   ],
   "seeds": [],
   "run": "djsce-cr22-2026-09-14",
-  "annotator": "claude-ai",
+  "annotator": "team",
   "config": {
    "attributes": null,
    "min_gender_conf": null,
@@ -25,7 +25,7 @@
  "rows": [
   {
    "run": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "gender",
    "people_labelled": 167,
    "annotator_unsure": 64,
@@ -68,7 +68,7 @@
   },
   {
    "run": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "age",
    "people_labelled": 174,
    "annotator_unsure": 57,

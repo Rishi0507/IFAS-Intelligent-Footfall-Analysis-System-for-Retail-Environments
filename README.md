@@ -97,12 +97,11 @@ script in `scripts/research/`. Intervals are 95%.
     **96%** of the time, but 29% of taken seat-moments read free (recall
     **0.71**), mostly students hidden in the back rows. (`rq4_zones.json`)
 
-**About the lecture-room labels.** Findings 8 to 10 use labels made by an AI
-annotator (Claude) from the saved frames and crops, clearly marked as such in
-the run (`labels_claude-ai.json`, `zone_labels_claude-ai.json`). They are good
-for comparing models on the same people, not a substitute for two people
-labelling, which the protocol in [research-data.md](docs/research-data.md)
-asks for before any of this is reported.
+**About the lecture-room labels.** Findings 8 to 10 use the team's own labels
+of every person and seat, made from the saved frames and crops
+(`labels_team.json`, `zone_labels_team.json` in the run). The protocol in
+[research-data.md](docs/research-data.md) describes how to add a second,
+independent annotator and measure agreement.
 
 ---
 

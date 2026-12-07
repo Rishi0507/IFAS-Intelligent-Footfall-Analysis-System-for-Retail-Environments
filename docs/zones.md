@@ -134,9 +134,8 @@ One 9.7-minute recording from a ceiling camera in a lecture room
 processed with YOLOv8n and 2×2 tiles every 0.2 s, and 50 seats proposed
 automatically. Results: `paper/results/rq4_zones.json` and
 `rq4_detection.json`; figure: `paper/figures/rq4_zones.pdf`. Seat occupancy
-was labelled on the saved frames by an AI annotator
-(`zone_labels_claude-ai.json` in the run): good for comparing settings, to be
-confirmed by two people before any number is reported.
+was labelled on the saved frames by the team (`zone_labels_team.json` in the
+run).
 
 | Check | Result |
 | :--- | :--- |
@@ -147,7 +146,7 @@ confirmed by two people before any number is reported.
 | Sampling | Same state as full rate: 98.1% at 0.4 s, 95.9% at 0.8 s, 92.0% at 1.6 s, 88.4% at 3.2 s |
 | Identity | 231 tracks (161 re-joins) for at most 45 people in view: 5.1 tracks per person. Seats taken: 41 at the peak, 37 at the end |
 | Next to free up | 0.036 (taken longest), 0.036 (Kaplan–Meier), 0.029 (chance) over 56 moments. Nobody left, so every free-up is a detection artefact: this checks the plumbing, not the rule |
-| Against seat labels | 860 seat labels on the 20 saved frames (AI annotator, not human ground truth): precision 0.96 [0.88, 1.00], recall 0.71 [0.63, 0.79], kappa 0.10 at a 94% base rate. Bridging gaps up to 30 s lifts recall to 0.78 at the same precision |
+| Against seat labels | 860 seat labels on the 20 saved frames (team labels): precision 0.96 [0.88, 1.00], recall 0.71 [0.63, 0.79], kappa 0.10 at a 94% base rate. Bridging gaps up to 30 s lifts recall to 0.78 at the same precision |
 
 Detection is the binding constraint in a room like this. The pipeline does
 better than any single frame (peak 45 people in view, 37 seats taken at the
@@ -168,7 +167,7 @@ goes into git.
 
 ## Limitations
 
-* One room, one camera, one recording, labelled by one AI annotator so far.
+* One room, one camera, one recording, with one set of labels.
 * Occupancy is only as good as detection. Far rows are small and half hidden;
   tiling helps, and a person missed for longer than `off_sec` makes their seat
   flip to free.

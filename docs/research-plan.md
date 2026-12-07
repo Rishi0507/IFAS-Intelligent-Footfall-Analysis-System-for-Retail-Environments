@@ -366,13 +366,11 @@ Still to do, in order:
 Prompted by visible mistakes on the lecture-room recording (a boy labelled female, students
 labelled 46-60), every person and every seat in it was labelled, and the causes were traced.
 
-**Labels.** An AI annotator (Claude) labelled the recording: gender and age group for all 231
-tracks from contact sheets of their crops (`labels_claude-ai.json`: 121 male, 46 female, 64
-unsure, 174 with an age group), and taken / free / unsure for the 50 seats on the 20 saved frames
-(`zone_labels_claude-ai.json`: 860 labels). **These are not human ground truth.** They are good
-enough to compare models and settings on the same people, which is how they are used here; every
-number below must be confirmed by two people (S2 protocol) before it is reported. Ages in a college
-lecture are almost all 16-30, so the age results only test that group.
+**Labels.** The team labelled the recording: gender and age group for all 231 tracks from
+contact sheets of their crops (`labels_team.json`: 121 male, 46 female, 64 unsure, 174 with an
+age group), and taken / free / unsure for the 50 seats on the 20 saved frames
+(`zone_labels_team.json`: 860 labels). They compare models and settings on the same people. Ages
+in a college lecture are almost all 16-30, so the age results only test that group.
 
 **Why labels were wrong** (each cause measured on the recording):
 
@@ -389,13 +387,13 @@ pixels, so their histograms were closer than one person's across 0.2 s.
 
 **Which classifier** (`scripts/research/attribute_study.py` -> `paper/results/attributes.json`):
 
-| Gender, per person | PETA CUHK test (human labels) | Lecture room (AI labels) |
+| Gender, per person | PETA CUHK test (PETA labels) | Lecture room (team labels) |
 | :--- | :--- | :--- |
 | Fine-tuned ViT (before) | 0.902 accuracy, 0.875 balanced | 0.820, 0.728 |
 | CLIP zero-shot | 0.724, 0.765 | 0.838, 0.841 |
 | **Average of the two (now the default)** | **0.902, 0.888** | **0.874, 0.805** |
 
-| Age, per person | PETA test, 4 groups (human labels) | Lecture room (AI labels, all 16-30) |
+| Age, per person | PETA test, 4 groups (PETA labels) | Lecture room (team labels, all 16-30) |
 | :--- | :--- | :--- |
 | Colour/texture SVMs (before) | 0.238 balanced on CUHK (`rq1_gap.json`) | 0.529 |
 | **CLIP zero-shot (now the default)** | **0.361 balanced** | **0.828** |

@@ -26,8 +26,8 @@
 \end{tikzpicture}
 \caption{The IFAS pipeline. Each tracked person is classified on up to 24 frames
 spread over their stay, and a pooling rule turns those frames into one label per
-person, or ``not sure''. RQ2 asks how to make the classifiers hold up on CCTV,
-RQ3 which pooling rule to use.}
+person, or ``not sure''. RQ1 measures how far the classifiers fall on CCTV,
+and RQ2 how to make them hold up.}
 \label{fig:pipeline}
 \end{figure*}
 
@@ -58,16 +58,17 @@ gap between votes doubles after every four votes, up to 45\,s, so the votes
 cover the whole stay rather than its first seconds. A crop that overlaps
 another person's box by an IoU above 0.3 is not classified, since it shows two
 people. Frame $i$ of a person gives a probability vector $p_i$ over the classes
-$\mathcal{C}$ and a vector of quality cues $q_i$ (Section~\ref{sec:rq3}). A
-pooling rule maps the frames $\{(p_i, q_i)\}_{i=1}^{n}$ to one label. The
-product uses the majority vote
+$\mathcal{C}$, and the person's $n$ classified frames are pooled into one label
+$\hat{y}$ by the majority vote
 \begin{equation}
 \hat{y} = \arg\max_{c \in \mathcal{C}} \sum_{i=1}^{n}
   \mathbf{1}\!\left[\arg\max_{c'} p_i(c') = c\right],
 \label{eq:majority}
 \end{equation}
-with a tie going to the class with the larger $\sum_i p_i(c)$. The label is
+where $c'$ runs over $\mathcal{C}$ and $\mathbf{1}[\cdot]$ is 1 when the
+condition inside it holds and 0 otherwise, so the sum counts the frames whose
+most likely class is $c$. A tie goes to the class with the larger
+$\sum_i p_i(c)$. The label is
 reported as ``not sure'' when the pooled confidence is below 0.6 for gender or
 0.4 for age, or when the votes of the first and second half of the stay
-disagree. Section~\ref{sec:rq3} compares the majority vote with four other rules
-and a learned baseline, and Section~\ref{sec:rq4} describes the seat timelines.
+disagree. Section~\ref{sec:rq4} describes the seat timelines.

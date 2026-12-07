@@ -507,27 +507,42 @@ def rq1_numbers(results=RESULTS, out=OUT):
 
 def rq2_numbers(results=RESULTS, out=OUT):
     r"""paper/figures/rq2_numbers.tex: every RQ2 training-condition number the
-    text quotes, as \rqtwo{key}, from rq2_adaptation.json (src/research/rq2.py
-    aggregate). Keys are <condition>/<measure>, e.g. fda/clean. Until the runs
-    exist the file holds only this header and every number prints as ??."""
-    lines = ["% Written by make_figures.py from results/rq2_adaptation.json. Do not edit."]
-    doc = _results("rq2_adaptation.json", results)
-    if doc:
-        def put(key, val):
-            lines.append(f"\\expandafter\\def\\csname rq2/{key}\\endcsname{{{val}}}")
+    text quotes, as \rqtwo{key}, from rq2_adaptation.json (held-out PETA people)
+    and rq2_cuhk.json (the same checkpoints on CUHK), both written by
+    src/research/rq2.py aggregate. Keys are <condition>/<measure>, e.g.
+    fda/clean, and cuhk/<condition>/<measure> for CUHK. diff and deg-diff are the
+    mean gain over the same-seed baseline on clean and degraded images; sig and
+    deg-sig count the seeds whose difference is significant in either direction
+    (McNemar p < 0.05; a 95% paired-bootstrap interval that excludes zero), so
+    the sign of the diff says which way. Missing numbers print as ??."""
+    lines = ["% Written by make_figures.py from results/rq2_adaptation.json and",
+             "% rq2_cuhk.json. Do not edit."]
 
-        put("runs", doc["meta"]["runs"])
+    def put(key, val):
+        lines.append(f"\\expandafter\\def\\csname rq2/{key}\\endcsname{{{val}}}")
+
+    def signed(x):                                   # math mode: a true minus sign, not a hyphen
+        return f"${round(x, 3) + 0.0:+.3f}$"                               # + 0.0: no "-0.000"
+
+    for fname, prefix in (("rq2_adaptation.json", ""), ("rq2_cuhk.json", "cuhk/")):
+        doc = _results(fname, results)
+        if not doc:
+            continue
+        put(f"{prefix}runs", doc["meta"]["runs"])
         for r in doc["rows"]:
-            c = r["condition"]
+            c = prefix + r["condition"]
             put(f"{c}/seeds", len(r["seeds"]))
             for name, m, sd in _rq2_series(r):
                 put(f"{c}/{name}", f"{m:.3f} $\\pm$ {sd:.3f}")
                 put(f"{c}/{name}-value", f"{m:.3f}")
             vs = r.get("vs_baseline") or []
             if vs:
-                diff = sum(v["clean_diff"] for v in vs) / len(vs)
-                put(f"{c}/diff", f"{round(diff, 3) + 0.0:+.3f}")            # + 0.0: no "-0.000"
+                put(f"{c}/diff", signed(sum(v["clean_diff"] for v in vs) / len(vs)))
                 put(f"{c}/sig", f"{sum(v['mcnemar']['p'] < 0.05 for v in vs)} of {len(vs)}")
+            dd = [v["degraded_diff"] for v in vs if v.get("degraded_diff")]
+            if dd:
+                put(f"{c}/deg-diff", signed(sum(d["value"] for d in dd) / len(dd)))
+                put(f"{c}/deg-sig", f"{sum(d['lo'] > 0 or d['hi'] < 0 for d in dd)} of {len(dd)}")
     (out / "rq2_numbers.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
