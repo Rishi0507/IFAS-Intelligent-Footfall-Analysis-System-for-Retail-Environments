@@ -22,7 +22,9 @@ import math
 from pathlib import Path
 
 import matplotlib as mpl
-import matplotlib.pyplot as plt
+
+mpl.use("Agg")      # files only: never open a window or need Tk
+import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 

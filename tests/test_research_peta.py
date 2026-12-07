@@ -78,6 +78,35 @@ def test_splits_are_deterministic(peta):
     assert identity_split(recs, 3) != identity_split(recs, 4)
 
 
+def _add_file_labelled_subset(root, n=6):
+    """A CUHK-like subset: Label.txt names files, not people."""
+    d = root / "CUHKfiles" / "archive"
+    d.mkdir(parents=True)
+    lines = []
+    for k in range(n):
+        (d / f"{k:04d}.png").write_bytes(b"")
+        lines.append(f"{k:04d}.png {'personalMale' if k % 2 else 'personalFemale'} personalLess30")
+    lines.append("9999.png personalMale personalLess30")     # names a file that is not there
+    (d / "Label.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
+def test_images_labelled_by_file_name_are_left_out_and_counted(peta):
+    _add_file_labelled_subset(peta)
+    stats = {}
+    recs = parse_peta(peta, stats=stats)
+    assert "CUHKfiles" not in {r["subset"] for r in recs}
+    assert stats == {"unidentified_left_out": 6, "unidentified_by_subset": {"CUHKfiles": 6}}
+
+
+def test_images_labelled_by_file_name_can_be_kept_as_their_own_people(peta):
+    _add_file_labelled_subset(peta)
+    kept = [r for r in parse_peta(peta, unidentified="keep") if r["subset"] == "CUHKfiles"]
+    assert len(kept) == 6 and len({r["pid"] for r in kept}) == 6
+    assert kept[1]["image"].endswith("CUHKfiles/archive/0001.png") and kept[1]["gender"] == "male"
+    with pytest.raises(ValueError):
+        parse_peta(peta, unidentified="drop")
+
+
 def test_split_csv_round_trip(peta, tmp_path):
     recs = parse_peta(peta)
     out = tmp_path / "split.csv"

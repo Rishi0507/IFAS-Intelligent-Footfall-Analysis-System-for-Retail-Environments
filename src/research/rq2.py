@@ -275,6 +275,9 @@ def main():
     s.add_argument("--peta-root", required=True)
     s.add_argument("--out", required=True)
     s.add_argument("--seed", type=int, default=42)
+    s.add_argument("--unidentified", choices=["exclude", "keep"], default="exclude",
+                   help="images labelled by file name, not person (CUHK): leave out (default, "
+                        "keeps CUHK held out) or keep each as its own person")
     t = sub.add_parser("train")
     t.add_argument("--condition", required=True)
     t.add_argument("--seed", type=int, required=True)
@@ -298,9 +301,13 @@ def main():
 
     if args.cmd == "split":
         from src.research.peta import parse_peta, write_split_csv
-        recs = parse_peta(args.peta_root)
+        stats = {}
+        recs = parse_peta(args.peta_root, unidentified=args.unidentified, stats=stats)
         write_split_csv(recs, args.out, seed=args.seed)
         print(f"{len(recs)} images -> {args.out}")
+        if stats["unidentified_left_out"]:
+            print(f"left out {stats['unidentified_left_out']} images labelled by file name, not person "
+                  f"({stats['unidentified_by_subset']}); --unidentified keep includes them")
     elif args.cmd == "train":
         packs = dict(x.split("=", 1) for x in args.pack)
         train_run(args.condition, args.seed, args.split, args.peta_root, args.out, fda_dir=args.fda_dir,

@@ -137,7 +137,7 @@ See [docs/zones.md](docs/zones.md).
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                      # the whole suite (269 tests), CPU only, a few minutes
+python -m pytest -q                      # the whole suite (275 tests), CPU only, a few minutes
 
 # Process a recording (models download from the Hugging Face Hub on first use).
 # Default --attributes ensemble: gender = fine-tuned ViT averaged with CLIP
