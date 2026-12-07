@@ -1,42 +1,26 @@
-% Limitations (task S3, Person A). Items about RQ1 and RQ2 belong to Person B
-% and go in the marked place before this goes into the paper.
+% Limitations (task S3). One item per threat to the paper's claims.
 
 \section{Limitations}
 \label{sec:limits}
 \begin{itemize}
-  \item \emph{Few stores.} The retail clips come from a small number of cameras
-        in a small number of stores. The intervals in Section~\ref{sec:rq3} cover
-        the variation between people, not between stores, and a store with
-        different lighting or camera placement may behave differently.
-  \item \emph{Labels are judgements.} The ground truth is what two annotators
-        saw in the crops. People they marked unsure are left out, which removes
-        the hardest cases from every accuracy we report.
-  \item \emph{Correlated frames.} Crops of one person taken 0.4\,s apart share
-        lighting, pose and clothing, so their errors are not independent. Pooling
-        cannot fix an error that every frame makes, and accuracy against the
-        number of frames pooled shows how much independent evidence the frames
-        really hold.
-  \item \emph{Hand-chosen cues.} The quality model sees seven cues that we chose.
-        A failure that none of them measures, such as a bag held in front of the
-        body or strong backlight, gets no lower weight.
-  % If the MARS images are obtained and used (--attention-train), rewrite this item.
-  \item \emph{Small training sets.} With MARS unavailable, the quality model and
-        the attention head were fitted on the retail people themselves, with
-        cross-validation. Both would likely improve with more data, and the
-        attention head, with far more parameters, more so.
-  \item \emph{The tracker.} Pooling is only as good as the track it pools. The
-        tracker has no appearance model, so two people who cross paths can swap
-        tracks, and a pooled label can then mix two people.
-  % RQ1 and RQ2 (Person B).
-  \item \emph{One held-out PETA subset.} The released models are tested on CUHK
-        alone, which does not identify people, and that the gender network
-        never trained on it is inferred from its behaviour, not from a log.
-  \item \emph{One room, AI labels.} The CCTV results of RQ1 and RQ2 come from one
-        lecture room, labelled by an AI annotator; nearly everyone in it is 16 to
-        30. Human labels and other cameras may change the ranking of the
-        classifiers, and age is barely tested.
-  \item \emph{Synthetic degradations, few seeds.} The degradation suite imitates
-        CCTV one effect at a time, while real footage combines them. Three seeds
-        show whether a gain is stable, not how large it is precisely, and FDA is
-        tried with one pool of target images and one $\beta$.
+  \item \emph{Labels are judgements.} The CCTV ground truth is what we saw in
+        the crops. People we marked unsure are left out, which removes the
+        hardest cases from every per-person accuracy we report.
+  \item \emph{The tracker.} Per-person labels are only as good as the tracks
+        they pool. The tracker has no appearance model, so two people who
+        cross paths can swap tracks, and a pooled label can then mix two
+        people.
+  \item \emph{One unseen PETA domain.} CUHK is the only PETA subset outside
+        the identity split, and it does not identify people, so its intervals
+        resample images rather than people.
+  \item \emph{One room.} The per-person CCTV results come from one lecture
+        room, where nearly everyone is 16 to 30. Other cameras may change the
+        ranking of the classifiers, and age is tested on that group only.
+  \item \emph{Synthetic degradations, few seeds, one target camera.} The
+        degradation suite imitates CCTV one effect at a time, while real
+        footage combines them. Three seeds show whether a gain is stable, not
+        its exact size. FDA is tried with one shop camera's frames and one
+        $\beta$, and is tested on unseen people and cameras rather than on the
+        shop camera itself, whose labelled frames trained the shop-specific
+        model.
 \end{itemize}

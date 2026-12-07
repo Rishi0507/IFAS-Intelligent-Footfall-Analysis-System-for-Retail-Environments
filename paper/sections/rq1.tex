@@ -26,18 +26,20 @@ people~\cite{efron1993bootstrap}.
 four groups (Appendix~\ref{app:training}), both on image-level splits. In such
 a split about three in four test images (74 to 75\% over five random splits)
 show a person who is also in the training set, the problem Jia et
-al.~\cite{jia2021rethinking} found in PETA's standard partition. On the
-\rqone{peta/clean/gender-stage1/n} CUHK images that neither model trained on,
-the gender network's accuracy is \rqone{peta/clean/gender-stage1/acc} and its
-balanced accuracy \rqone{peta/clean/gender-stage1/bal}: lower, but still
-useful. The age SVMs fall much further. Their accuracy of
+al.~\cite{jia2021rethinking} found in PETA's standard partition. To measure
+the gender network without that leak we retrained it with the same recipe on
+the identity split (Section~\ref{sec:data}), three times with different seeds;
+these are the baselines of RQ2. On held-out people their balanced accuracy is
+\rqtwo{baseline/clean}, and on CUHK, where the cameras are new as well,
+\rqtwo{cuhk/baseline/clean}: the first step measures new people, the second
+new cameras. The released network, on the \rqone{peta/clean/gender-stage1/n}
+CUHK images, reaches \rqone{peta/clean/gender-stage1/bal}. Lower than
+reported, but still useful. The age SVMs fall much further. On CUHK, which
+their training did not read, their accuracy of
 \rqone{peta/clean/age-svm-released/acc} looks reasonable, but their balanced
 accuracy, which weighs the four groups equally, is
 \rqone{peta/clean/age-svm-released/bal}, no better than the 0.25 of guessing,
-and their mA is \rqone{peta/clean/age-svm-released/mA}. The drop mixes two
-effects that CUHK cannot separate: no person in it was seen in training, and
-it is a subset whose cameras the models never saw. The identity-disjoint split
-of RQ2 separates them for gender.
+and their mA is \rqone{peta/clean/age-svm-released/mA}.
 
 \emph{Image quality.} If lost detail drove the gap, a crop's share of
 high-frequency energy should predict whether the model gets it right. On clean
@@ -53,7 +55,7 @@ gender network's balanced accuracy is
 \rqone{peta-degraded/resolution@16/age-svm-released/bal-value}; with half the
 body cut off, \rqone{peta-degraded/truncation@0.5/gender-stage1/bal-value} and
 \rqone{peta-degraded/truncation@0.5/age-svm-released/bal-value}.
-\todo{run eval\_frames.py on degraded PETA and state whether H1 holds}
+% H1 verdict: written once eval_frames.py --domain peta-degraded has run.
 
 \emph{A real CCTV recording.} In the lecture room
 (Section~\ref{sec:data}) the pipeline as released labelled

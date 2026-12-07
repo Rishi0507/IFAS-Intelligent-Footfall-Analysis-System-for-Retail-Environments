@@ -1,4 +1,5 @@
-% Introduction (task S3, Person B): the problem, RQ1-RQ4 and the contributions.
+% Introduction (task S3, Person B): the problem, RQ1-RQ3 and the contributions.
+% RQ3 is occupancy; its section keeps the label sec:rq4 and the \rqfour macros.
 \section{Introduction}
 \label{sec:intro}
 
@@ -15,20 +16,17 @@ them.
 We built IFAS as such a system: a video goes in, and a record of every person
 and every seat comes out. In this paper we treat each of its outputs as a
 claim to be tested on data its models never trained on, with confidence
-intervals, and ask four questions.
+intervals, and ask three questions.
 \begin{itemize}
   \item[\textbf{RQ1}] How large is the gap between the training data and real
         CCTV, and what drives it?
   \item[\textbf{RQ2}] Can the gap be closed without labelling footage from the
         target camera?
-  \item[\textbf{RQ3}] Does pooling a person's frames help, and should sharp,
-        unoccluded frames count more?
-  \item[\textbf{RQ4}] Which seats and tables are taken, and how reliably can
+  \item[\textbf{RQ3}] Which seats and tables are taken, and how reliably can
         one camera tell?
 \end{itemize}
 
-The answers so far are mixed, and the mixed answers are the findings. Our
-contributions are:
+Our contributions are:
 \begin{itemize}
   \item a re-evaluation on held-out identities, which shows that the released
         models' reported accuracies came from splits that share people between
@@ -39,11 +37,11 @@ contributions are:
         opinion from CLIP~\cite{radford2021clip}, votes spread over a person's
         stay, stricter tracking and an explicit ``not sure''
         (Sections~\ref{sec:rq1} and~\ref{sec:rq2});
-  \item degradation augmentation and Fourier domain
-        adaptation~\cite{yang2020fda} for attribute recognition, and
-        quality-weighted pooling over a track against a learned attention
-        baseline, implemented with their evaluation protocols
-        (Sections~\ref{sec:rq2} and~\ref{sec:rq3});
+  \item a controlled comparison of degradation augmentation and Fourier domain
+        adaptation~\cite{yang2020fda} onto unlabelled frames of our own shop
+        camera, over three seeds with paired significance tests, on held-out
+        people, under 17 CCTV degradations and on an unseen camera domain
+        (Section~\ref{sec:rq2});
   \item zone occupancy from one fixed camera, which needs no identity and
         holds up where head counts inflate five-fold (Section~\ref{sec:rq4}); and
   \item open code in which every number in the paper is written by a script
@@ -51,7 +49,8 @@ contributions are:
 \end{itemize}
 
 Section~\ref{sec:related} reviews related work, Section~\ref{sec:system}
-describes the system and Section~\ref{sec:data} the data. Sections~\ref{sec:rq1}
-to~\ref{sec:rq4} take the questions in turn, and
+describes the system and Section~\ref{sec:data} the data.
+Sections~\ref{sec:rq1}, \ref{sec:rq2} and~\ref{sec:rq4} take the questions in
+turn, and
 Sections~\ref{sec:ethics} to~\ref{sec:conclusion} discuss ethics, limitations
 and conclusions.

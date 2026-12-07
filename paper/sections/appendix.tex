@@ -179,11 +179,11 @@ every run but not shown in the workbench.
 
 \subsection{Training Data}
 \label{app:data}
-All experiments use PETA~\cite{deng2014peta}. For the gender model we use every
-image that has a gender label, about 19,000 in all, and hold out one tenth for
-validation.\todo{the check of Section~\ref{sec:data} suggests the nine subsets
-other than CUHK, about 14,400 images; confirm from the stage-1 training log and
-correct this sentence}
+All experiments use PETA~\cite{deng2014peta}. The released gender model holds
+out one tenth of its images for validation. Which images it trained on was not
+logged; its behaviour (Section~\ref{sec:data}) indicates the nine subsets other
+than CUHK, about 14,400 images, which is why the held-out results of RQ1 rest
+on retrained models that provably exclude CUHK.
 
 The age model uses the 14,241 images labelled with one of the four age groups we
 keep. They come from nine of PETA's ten subsets: the CUHK subset labels each image
@@ -236,7 +236,8 @@ Training runs in two stages, each with two phases (Table~\ref{tab:training}). In
 Phase~A, the linear probe, the backbone is frozen and only the new head is trained,
 with a learning rate of \sci{-3}. In Phase~B the backbone is unfrozen and the whole
 network is trained with a learning rate of \sci{-5}. Stage~1 runs both phases on
-PETA. Stage~2 repeats them on labelled crops from the target store, with both
+PETA. Stage~2 repeats them on labelled crops from our shop camera
+(Section~\ref{sec:data}), with both
 learning rates divided by ten so that the model can adapt to the store without
 forgetting what it learned from PETA. Stage~2 is part of the training code, but we
 do not evaluate it in this paper.

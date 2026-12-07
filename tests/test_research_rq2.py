@@ -171,5 +171,5 @@ def test_the_paper_reads_what_aggregate_writes(tmp_path):
     tex = (out / "rq2_numbers.tex").read_text(encoding="utf-8")
     assert r"\csname rq2/baseline/clean-value\endcsname{0.750}" in tex
     assert r"\csname rq2/fda/degraded-value\endcsname{0.950}" in tex
-    assert r"\csname rq2/fda/diff\endcsname{+0.200}" in tex
+    assert r"\csname rq2/fda/diff\endcsname{$+0.200$}" in tex
     assert r"\csname rq2/fda/sig\endcsname{" in tex
