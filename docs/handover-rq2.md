@@ -111,7 +111,7 @@ Build the paper (`cd paper && latexmk -pdf ifas.tex`, or upload `paper/` to Over
 |---|---|---|
 | Degradation | +0.004, 0 of 3 | **+0.023, 3 of 3** |
 | FDA | −0.026, 3 of 3 | −0.026, 3 of 3 |
-| FDA + degradation | about −0.018, significant | about −0.004, not significant |
+| FDA + degradation | −0.018, 3 of 3 | −0.004, 0 of 3 |
 
 - **Degradation training supports H2 on PETA:** a gain on degraded images in every seed, at no cost on clean ones.
 - **FDA rejects it on PETA:** it costs 2 to 3 points everywhere.

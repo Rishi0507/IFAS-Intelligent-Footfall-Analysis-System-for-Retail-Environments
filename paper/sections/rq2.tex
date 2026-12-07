@@ -110,7 +110,8 @@ clean images and a paired bootstrap of the degraded difference that resamples
 people (images on CUHK) 2,000 times. A difference counts as significant in a
 seed when $p<0.05$, or when its 95\% interval excludes zero. Every
 run uses the same recipe and 64 images per step; the laptop's 6\,GB GPU
-accumulates them over four passes and the cloud GPU over two.
+accumulates them over four passes (eight for one run that shared the GPU) and
+the cloud GPU over two.
 
 \begin{table*}[t]
 \caption{Gender balanced accuracy of the four training conditions, mean $\pm$

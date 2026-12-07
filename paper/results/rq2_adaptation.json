@@ -1,7 +1,7 @@
 {
  "meta": {
   "date": "2026-12-07",
-  "runs": 11,
+  "runs": 12,
   "baseline": "baseline",
   "metric": "balanced accuracy on the PETA person-disjoint test split"
  },
@@ -374,86 +374,87 @@
    "condition": "fda+degrade",
    "seeds": [
     0,
-    1
+    1,
+    2
    ],
    "test": {
     "clean": {
-     "balanced_accuracy_mean": 0.8121,
+     "balanced_accuracy_mean": 0.8119,
      "balanced_accuracy_sd": 0.0005
     },
     "resolution:48": {
-     "balanced_accuracy_mean": 0.8067,
-     "balanced_accuracy_sd": 0.0058
+     "balanced_accuracy_mean": 0.8061,
+     "balanced_accuracy_sd": 0.0043
     },
     "resolution:32": {
-     "balanced_accuracy_mean": 0.7922,
-     "balanced_accuracy_sd": 0.0013
+     "balanced_accuracy_mean": 0.7941,
+     "balanced_accuracy_sd": 0.0035
     },
     "resolution:24": {
-     "balanced_accuracy_mean": 0.7791,
-     "balanced_accuracy_sd": 0.001
+     "balanced_accuracy_mean": 0.7821,
+     "balanced_accuracy_sd": 0.0053
     },
     "resolution:16": {
-     "balanced_accuracy_mean": 0.7435,
-     "balanced_accuracy_sd": 0.0033
+     "balanced_accuracy_mean": 0.7465,
+     "balanced_accuracy_sd": 0.0057
     },
     "gaussian:1.0": {
      "balanced_accuracy_mean": 0.7974,
-     "balanced_accuracy_sd": 0.0006
+     "balanced_accuracy_sd": 0.0004
     },
     "gaussian:2.0": {
-     "balanced_accuracy_mean": 0.7513,
-     "balanced_accuracy_sd": 0.0007
+     "balanced_accuracy_mean": 0.7518,
+     "balanced_accuracy_sd": 0.0011
     },
     "gaussian:3.0": {
-     "balanced_accuracy_mean": 0.7027,
-     "balanced_accuracy_sd": 0.0044
+     "balanced_accuracy_mean": 0.7018,
+     "balanced_accuracy_sd": 0.0035
     },
     "motion:5": {
-     "balanced_accuracy_mean": 0.7748,
-     "balanced_accuracy_sd": 0.0033
+     "balanced_accuracy_mean": 0.7777,
+     "balanced_accuracy_sd": 0.0056
     },
     "motion:9": {
-     "balanced_accuracy_mean": 0.7283,
-     "balanced_accuracy_sd": 0.0022
+     "balanced_accuracy_mean": 0.7328,
+     "balanced_accuracy_sd": 0.0079
     },
     "motion:15": {
-     "balanced_accuracy_mean": 0.6882,
-     "balanced_accuracy_sd": 0.0008
+     "balanced_accuracy_mean": 0.6934,
+     "balanced_accuracy_sd": 0.009
     },
     "jpeg:50": {
-     "balanced_accuracy_mean": 0.8009,
-     "balanced_accuracy_sd": 0.0042
+     "balanced_accuracy_mean": 0.8025,
+     "balanced_accuracy_sd": 0.004
     },
     "jpeg:30": {
-     "balanced_accuracy_mean": 0.7986,
+     "balanced_accuracy_mean": 0.8,
      "balanced_accuracy_sd": 0.0034
     },
     "jpeg:10": {
-     "balanced_accuracy_mean": 0.751,
-     "balanced_accuracy_sd": 0.0033
+     "balanced_accuracy_mean": 0.7495,
+     "balanced_accuracy_sd": 0.0036
     },
     "truncation:0.25": {
-     "balanced_accuracy_mean": 0.8084,
-     "balanced_accuracy_sd": 0.0002
+     "balanced_accuracy_mean": 0.809,
+     "balanced_accuracy_sd": 0.0011
     },
     "truncation:0.5": {
-     "balanced_accuracy_mean": 0.7719,
-     "balanced_accuracy_sd": 0.0037
+     "balanced_accuracy_mean": 0.7708,
+     "balanced_accuracy_sd": 0.0033
     },
     "occlusion:0.25": {
-     "balanced_accuracy_mean": 0.7951,
-     "balanced_accuracy_sd": 0.0032
+     "balanced_accuracy_mean": 0.7936,
+     "balanced_accuracy_sd": 0.0035
     },
     "occlusion:0.5": {
-     "balanced_accuracy_mean": 0.7079,
-     "balanced_accuracy_sd": 0.0025
+     "balanced_accuracy_mean": 0.7104,
+     "balanced_accuracy_sd": 0.0047
     }
    },
    "packs": {},
    "degraded_mean": {
-    "balanced_accuracy_mean": 0.7646,
-    "balanced_accuracy_sd": 0.0002,
+    "balanced_accuracy_mean": 0.7659,
+    "balanced_accuracy_sd": 0.0022,
     "cells": 17
    },
    "vs_baseline": [
@@ -486,6 +487,22 @@
       "value": -0.0028,
       "lo": -0.0163,
       "hi": 0.0099,
+      "resampled": "people"
+     }
+    },
+    {
+     "seed": 2,
+     "clean_diff": -0.0183,
+     "mcnemar": {
+      "b": 247,
+      "c": 356,
+      "statistic": 19.34328358208955,
+      "p": 1.0920266601102643e-05
+     },
+     "degraded_diff": {
+      "value": -0.0028,
+      "lo": -0.0172,
+      "hi": 0.0114,
       "resampled": "people"
      }
     }
