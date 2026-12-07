@@ -53,7 +53,41 @@ It does four things and logs to `outputs/finish_rq2.log`:
 
 If it stops, run it again: finished steps are skipped. If the GPU runs out of memory, double `GRAD_ACCUM`. Each step then uses smaller passes, and the recipe (64 images per step) stays the same.
 
-Without a GPU, the same script runs on Colab: upload the repo and the files above, then `!bash scripts/research/finish_rq2.sh`.
+### On Colab instead (free T4 GPU, about 1 to 1.5 hours)
+
+Put the models, the two CSVs and PETA in one Drive folder, say `MyDrive/ifas_handover/`:
+
+- `rq2_ckpts/`
+- `peta_split.csv`
+- `split_identity_all.csv`
+- PETA, as a zip or a folder
+
+Choose Runtime → Change runtime type → T4 GPU, then run these cells:
+
+```python
+from google.colab import drive; drive.mount('/content/drive')
+H = '/content/drive/MyDrive/ifas_handover'
+!git clone -q https://github.com/abhishek-pandey7/IFAS-Intelligent-Footfall-Analysis-System-for-Retail-Environments.git /content/ifas
+%cd /content/ifas
+!pip install -q -r requirements.txt          # keeps Colab's CUDA PyTorch
+```
+
+```python
+# PETA on the local disk: reading 19,000 small images from Drive is slow.
+# Unzip or copy it so that data/PETA/CUHK/, data/PETA/VIPeR/, ... exist.
+!mkdir -p data/PETA && cp {H}/peta_split.csv {H}/split_identity_all.csv data/PETA/
+!mkdir -p outputs && cp -r {H}/rq2_ckpts outputs/rq2_ckpts
+# Results go straight to Drive, so a disconnect loses nothing, and a rerun skips what is done.
+!mkdir -p {H}/rq2_cuhk {H}/rq2_retrain
+!ln -sfn {H}/rq2_cuhk outputs/rq2_cuhk && ln -sfn {H}/rq2_retrain outputs/rq2_retrain
+```
+
+```python
+!GRAD_ACCUM=2 bash scripts/research/finish_rq2.sh
+!cp paper/results/rq2_cuhk.json paper/figures/rq2_numbers.tex paper/figures/rq2_adaptation.pdf {H}/
+```
+
+Keep the tab open: free Colab disconnects an idle session after about 90 minutes. If it disconnects, run all cells again; finished models are skipped. Afterwards, copy `rq2_cuhk.json` into `paper/results/` and `rq2_numbers.tex` into `paper/figures/` of a local clone, and continue with step 3 there. If the baseline retrain gets cut off midway, delete `rq2_retrain/` on Drive before rerunning.
 
 ## 3. Write the answers
 
