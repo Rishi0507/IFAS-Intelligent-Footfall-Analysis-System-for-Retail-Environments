@@ -11,7 +11,10 @@ used by the training notebooks on Colab.
 
 - **Split.** `src/research/peta.py` builds two splits in the standard
   9,500 / 1,900 / 7,600 proportions, written together to one CSV
-  (`peta_split.csv`, kept on Drive and shared by every run):
+  (`peta_split.csv`, kept on Drive and shared by every run). They cover the
+  14,437 images of the nine subsets that identify people; CUHK, whose labels
+  name files rather than people, is left out on purpose and stays a held-out
+  test set (`rq2 split --unidentified keep` would include it):
   - `split_identity` (**primary**): every image of a person in one split, gender
     balanced. The test set holds only unseen people.
   - `split_image`: an image-level random split like the original notebooks use,

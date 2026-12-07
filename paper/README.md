@@ -81,7 +81,10 @@ Each of these needs a decision from the authors.
    other than CUHK", and CUHK becomes a held-out test that neither model has
    seen: `results/rq1_gap.json` has both models on all 4,563 CUHK images. The
    RQ2 runs do not use that notebook cell: `src/research/rq2.py` trains from
-   raw PETA through `src/research/peta.py`, which reads every subset.
+   raw PETA through `src/research/peta.py`, which reads the nine subsets that
+   identify people (14,437 images) and leaves CUHK out on purpose, since its
+   labels name files rather than people. CUHK is then held out from every RQ2
+   model as well (`rq2 split --unidentified keep` would include it).
 
 1. **Headline gender accuracy.** The paper quotes 97.8%, the best run of the
    linear probe study (4 probe + 3 fine-tune epochs), and now says it is not a
