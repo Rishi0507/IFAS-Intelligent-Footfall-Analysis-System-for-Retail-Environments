@@ -148,4 +148,40 @@ FDA + degradation & \rqtwo{fda+degrade/diff} (\rqtwo{fda+degrade/sig}) & \rqtwo{
 \end{tabular}
 \end{table*}
 
-% ANSWER: written once all 12 runs and their CUHK scores are in.
+\emph{Results.} Table~\ref{tab:rq2} and Fig.~\ref{fig:rq2-adaptation} give the
+outcome. Degradation training raises balanced accuracy on degraded images by
+\rqtwo{degrade/deg-diff} on held-out people and by \rqtwo{cuhk/degrade/deg-diff}
+on CUHK's unseen cameras, significantly in every seed. On clean images it
+changes little (\rqtwo{degrade/diff} and \rqtwo{cuhk/degrade/diff}), and the
+one significant clean difference, in one seed on CUHK, is a gain. FDA lowers
+balanced accuracy everywhere and in every seed: by \rqtwo{fda/diff} on clean
+and \rqtwo{fda/deg-diff} on degraded images of held-out people, and by
+\rqtwo{cuhk/fda/diff} and \rqtwo{cuhk/fda/deg-diff} on CUHK. Combined with
+degradation it still costs \rqtwo{fda+degrade/diff} and
+\rqtwo{cuhk/fda+degrade/diff} on clean images, and it cancels the degradation
+gain on degraded ones (\rqtwo{fda+degrade/deg-diff} and
+\rqtwo{cuhk/fda+degrade/deg-diff}). FDA moves every training image toward one
+shop camera's colour and brightness, and on cameras that look different this
+is a loss rather than an adaptation. Whether it pays on the shop camera itself
+we cannot measure here, because that camera's labelled frames trained the
+shop-specific model (Section~\ref{sec:limits}).
+
+\emph{Answer.} Yes, without a single target label, but not by every route.
+At inference, a zero-shot second opinion and better votes raise per-person
+gender accuracy on the lecture room from \attr{gender/room/vit/acc} to
+\attr{gender/room/ensemble/acc}, and an explicit ``not sure'' buys more. In
+training, H2 holds for degradation augmentation, which gains on degraded
+images of new people and of new cameras in every seed at no cost on clean
+ones. It fails for FDA, alone or combined, which loses in every seed. The
+label-free training change worth making is the simplest: degrade the training
+images the way CCTV does.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{rq2_adaptation.pdf}
+\caption{Gender balanced accuracy on held-out PETA test people for each
+training condition. Points show the mean across three seeds; error bars show
+the standard deviation. Clean-image and degraded-image results are shown
+separately, with degraded performance averaged across the 17 CCTV conditions.}
+\label{fig:rq2-adaptation}
+\end{figure}
