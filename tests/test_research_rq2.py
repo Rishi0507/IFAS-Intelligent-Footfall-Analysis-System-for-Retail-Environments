@@ -142,6 +142,17 @@ def test_evaluate_scores_one_subset_in_every_cell_and_aggregates(tmp_path, image
     assert evaluate_run("unused", "released", 0, csv_path, tmp_path, out, model=None) == s
 
 
+def test_evaluate_can_score_a_split_s_test_images_in_train_run_order(tmp_path, images):
+    from src.research.rq2 import evaluate_run, peta_items
+    csv_path = _subset_csv(tmp_path, images)
+    s = evaluate_run("unused", "fda+degrade", 1, csv_path, tmp_path, tmp_path / "o", test_split="split",
+                     model=Brightness(), transform=to_tensor, device="cpu", num_workers=0)
+    assert s["subsets"] == ["split test"] and s["test"]["clean"]["n"] == 12
+    with gzip.open(tmp_path / "o" / "fda_degrade_seed1.preds.gz", "rt", encoding="utf-8") as f:
+        preds = json.load(f)
+    assert preds["test_images"] == peta_items(csv_path, tmp_path, "test", "split")[1]
+
+
 def test_evaluate_refuses_a_subset_the_csv_does_not_list(tmp_path, images):
     from src.research.rq2 import evaluate_run
     with pytest.raises(ValueError, match="no labelled images"):

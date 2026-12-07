@@ -238,9 +238,15 @@ def train_run(condition, seed, split_csv, peta_root, out_dir, fda_dir=None, eval
 
 
 def evaluate_run(ckpt, condition, seed, images_csv, peta_root, out_dir, subsets=("CUHK",),
-                 device=None, eval_batch_size=128, num_workers=2, model=None, transform=None):
+                 device=None, eval_batch_size=128, num_workers=2, model=None, transform=None,
+                 test_split=None):
     """Score a saved checkpoint on whole PETA subsets, clean and under every
     degradation of the suite, with the test transform `train_run` uses.
+
+    With `test_split` (a split column of `images_csv`, e.g. split_identity) it
+    scores that split's test images instead, in the order `train_run` tests
+    them: a run whose test was interrupted is finished from its kept
+    checkpoint, and pairs with the other runs image for image.
 
     Writes <condition>_seed<k>.json and .preds.gz in `train_run`'s format, so
     `aggregate` reads a folder of them: mean and sd over seeds per cell, and
@@ -263,9 +269,14 @@ def evaluate_run(ckpt, condition, seed, images_csv, peta_root, out_dir, subsets=
     if transform is None:
         from src.training.transforms import build_transforms
         _, transform = build_transforms(condition="baseline")
-    items, images = subset_items(images_csv, peta_root, set(subsets))
+    if test_split:
+        items, images = peta_items(images_csv, peta_root, "test", test_split)
+        where = f"{test_split} test"
+    else:
+        items, images = subset_items(images_csv, peta_root, set(subsets))
+        where = "+".join(subsets)
     if not items:
-        raise ValueError(f"no labelled images of {sorted(subsets)} in {images_csv}")
+        raise ValueError(f"no labelled images of {where} in {images_csv}")
     labels = [lab for _, lab in items]
     preds, results = {}, {}
     for kind, level in cells():
@@ -273,10 +284,10 @@ def evaluate_run(ckpt, condition, seed, images_csv, peta_root, out_dir, subsets=
         p = predict(model, ds, device, eval_batch_size, num_workers)
         preds[cell_name(kind, level)] = np.round(p, 4).tolist()
         results[cell_name(kind, level)] = score(labels, p)
-        print(f"[{name}] {'+'.join(subsets)} {cell_name(kind, level):16} "
+        print(f"[{name}] {where} {cell_name(kind, level):16} "
               f"bal.acc {results[cell_name(kind, level)]['balanced_accuracy']:.4f}", flush=True)
     summary = {"condition": condition, "seed": seed, "checkpoint": str(ckpt), "device": device,
-               "subsets": sorted(subsets), "test": results, "packs": {},
+               "subsets": [where] if test_split else sorted(subsets), "test": results, "packs": {},
                "total_sec": round(time.time() - t0)}
     with gzip.open(out_dir / f"{name}.preds.gz", "wt", encoding="utf-8") as f:
         json.dump({"test_images": images, "test_labels": labels, "test": preds, "packs": {}}, f)
@@ -424,6 +435,9 @@ def main():
     e.add_argument("--images", required=True, help="a split CSV that lists the subsets, with a subset column")
     e.add_argument("--peta-root", required=True)
     e.add_argument("--subsets", nargs="+", default=["CUHK"])
+    e.add_argument("--test-split", metavar="COLUMN",
+                   help="score the test images of this split column (e.g. split_identity) instead of "
+                        "whole subsets: finishes a run whose test was interrupted")
     e.add_argument("--out", required=True)
     e.add_argument("--eval-batch-size", type=int, default=DEFAULTS["eval_batch_size"])
     a = sub.add_parser("aggregate")
@@ -450,7 +464,8 @@ def main():
                   eval_batch_size=args.eval_batch_size)
     elif args.cmd == "evaluate":
         evaluate_run(args.ckpt, args.condition, args.seed, args.images, args.peta_root, args.out,
-                     subsets=args.subsets, eval_batch_size=args.eval_batch_size)
+                     subsets=args.subsets, eval_batch_size=args.eval_batch_size,
+                     test_split=args.test_split)
     else:
         out = aggregate(args.runs, split_csv=args.split)
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
