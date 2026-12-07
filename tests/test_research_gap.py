@@ -298,3 +298,23 @@ def test_experiment_figures_draw_from_results_files(tmp_path):
     empty.mkdir()
     mf.rq1(empty, empty)                                   # no results yet: skipped, no error
     assert not list(empty.iterdir())
+
+
+def test_attr_numbers_quote_the_clean_cuhk_age_row_only(tmp_path):
+    """rq1_gap.json holds a row per degradation as well as the clean one; the
+    paper's \attr{age/cuhk/svm/bal} must be the clean row's, defined once."""
+    pytest.importorskip("matplotlib")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "make_figures", Path(__file__).resolve().parents[1] / "paper" / "figures" / "make_figures.py")
+    mf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mf)
+    row = lambda d, c, v: {"domain": d, "condition": c, "task": "age", "model": "age-svm",
+                           "balanced_accuracy": {"value": v, "lo": v, "hi": v}}
+    rows = [row("peta", "clean", 0.238), row("peta-degraded", "clean", 0.240),
+            row("peta-degraded", "jpeg@10", 0.261)]
+    (tmp_path / "rq1_gap.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    mf.attr_numbers(tmp_path, tmp_path)
+    tex = (tmp_path / "attr_numbers.tex").read_text(encoding="utf-8")
+    assert tex.count("attr/age/cuhk/svm/bal") == 1
+    assert r"\csname attr/age/cuhk/svm/bal\endcsname{0.238}" in tex
