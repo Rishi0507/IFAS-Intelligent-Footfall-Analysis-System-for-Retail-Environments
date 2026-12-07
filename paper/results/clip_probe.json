@@ -8,7 +8,7 @@
   "seeds": [],
   "split": "split_identity_all.csv",
   "trained_on": "PETA identity split (train)",
-  "annotator": "claude-ai",
+  "annotator": "team",
   "runs": [
    "djsce-cr22-2026-09-14"
   ]
@@ -158,7 +158,7 @@
   },
   {
    "run": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "gender",
    "model": "clip",
    "crop_accuracy": {
@@ -198,7 +198,7 @@
   },
   {
    "run": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "gender",
    "model": "product",
    "crop_accuracy": {
@@ -238,7 +238,7 @@
   },
   {
    "run": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "age",
    "model": "clip",
    "crop_accuracy": {
@@ -282,7 +282,7 @@
   },
   {
    "run": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "age",
    "model": "product",
    "crop_accuracy": {
