@@ -2,8 +2,8 @@
 % stage1_training_data_check.json (\rqone, figures/rq1_numbers.tex) and from
 % attributes.json, label_check_before.json, identity_gap.json and
 % identity_drift.json (\attr, figures/attr_numbers.tex). The degraded-PETA
-% numbers print as ?? until scripts/research/eval_frames.py --domain
-% peta-degraded has run; then add figures/rq1_gap.pdf (make_figures.py rq1).
+% numbers come from scripts/research/eval_frames.py --domain peta-degraded
+% (run 2026-12-07 on all 4,563 CUHK images).
 
 \providecommand{\rqone}[1]{%
   \ifcsname rq1/#1\endcsname\csname rq1/#1\endcsname\else\textbf{??}\fi}
@@ -55,7 +55,18 @@ gender network's balanced accuracy is
 \rqone{peta-degraded/resolution@16/age-svm-released/bal-value}; with half the
 body cut off, \rqone{peta-degraded/truncation@0.5/gender-stage1/bal-value} and
 \rqone{peta-degraded/truncation@0.5/age-svm-released/bal-value}.
-% H1 verdict: written once eval_frames.py --domain peta-degraded has run.
+H1 does not hold, in either half. The SVMs have nothing left to lose: their
+balanced accuracy stays between 0.23 and 0.26 in every one of the 17
+conditions, as on clean images, so they are at chance throughout. And the
+network is hurt least by truncation: with the lower half of the body cut off
+it keeps \rqone{peta-degraded/truncation@0.5/gender-stage1/bal-value}, against
+\rqone{peta/clean/gender-stage1/bal-value} on clean images. It loses most to
+blur (\rqone{peta-degraded/gaussian@3.0/gender-stage1/bal-value} at
+$\sigma=3$, \rqone{peta-degraded/motion@15/gender-stage1/bal-value} under
+15-pixel motion blur), to a side half hidden
+(\rqone{peta-degraded/occlusion@0.5/gender-stage1/bal-value}) and to low
+resolution. The network reads gender mostly from the upper body and from fine
+detail, so it needs sharp crops more than whole ones.
 
 \emph{A real CCTV recording.} In the lecture room
 (Section~\ref{sec:data}) the pipeline as released labelled
@@ -85,4 +96,6 @@ Section~\ref{sec:rq4}.
 unseen PETA images and more on CCTV, and the age SVMs are at chance as soon as
 the people are new. On CCTV, the system around the classifier (when it votes,
 what its track holds and what its crop shows) matters as much as the
-classifier itself, and on clean images sharpness does not predict the errors.
+classifier itself. On clean images sharpness does not predict the errors, but
+blur and low resolution, more than a cut-off body, are what the network cannot
+absorb.

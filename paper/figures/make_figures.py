@@ -839,7 +839,10 @@ def attr_numbers(results=RESULTS, out=OUT):
     rq1 = _results("rq1_gap.json", results)
     if rq1:
         for r in rq1["rows"]:
-            if r.get("task") == "age" and r.get("balanced_accuracy"):
+            # The clean CUHK row only: rq1_gap.json also holds one row per
+            # degradation, and a later definition of the same macro would win.
+            if (r.get("task") == "age" and r.get("domain") == "peta" and r.get("condition") == "clean"
+                    and r.get("balanced_accuracy")):
                 put("age/cuhk/svm/bal", f3(r["balanced_accuracy"]["value"]))
     drift = _results("identity_drift.json", results)
     if drift:
