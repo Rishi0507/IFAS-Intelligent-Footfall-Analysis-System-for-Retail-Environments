@@ -31,8 +31,9 @@ the gender network without that leak we retrained it with the same recipe on
 the identity split (Section~\ref{sec:data}), three times with different seeds;
 these are the baselines of RQ2. On held-out people their balanced accuracy is
 \rqtwo{baseline/clean}, and on CUHK, where the cameras are new as well,
-\rqtwo{cuhk/baseline/clean}: the first step measures new people, the second
-new cameras. The released network, on the \rqone{peta/clean/gender-stage1/n}
+\rqtwo{cuhk/baseline/clean}. New cameras cost nothing here, and CUHK is if
+anything the easier set, so on PETA the gap is the cost of new people. The
+released network, on the \rqone{peta/clean/gender-stage1/n}
 CUHK images, reaches \rqone{peta/clean/gender-stage1/bal}. Lower than
 reported, but still useful. The age SVMs fall much further. On CUHK, which
 their training did not read, their accuracy of

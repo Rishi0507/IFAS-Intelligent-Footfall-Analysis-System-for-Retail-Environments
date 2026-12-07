@@ -117,14 +117,11 @@ of people at \attr{gender/room/ensemble/acc0.6}\% accuracy. Head counts from
 the same recording are inflated about five-fold by fragmented tracks, while
 seat occupancy, which needs no identity, stays consistent with the people in
 view. Finally, we compare two label-free training adaptations over three seeds
-on people and cameras the network never saw: training with simulated CCTV
+on people and cameras the network never saw. Training with simulated CCTV
 degradations raises balanced accuracy on degraded images by
-\rqtwo{degrade/deg-diff} (significant in \rqtwo{degrade/deg-sig} seeds) at no
-cost on clean ones.
-Cross-camera evaluation on CUHK showed that degradation augmentation
-improved mean balanced accuracy across degraded conditions by
-\rqtwo{cuhk/degrade/deg-diff} over the baseline, while FDA-based adaptation
-did not yield comparable gains.
+\rqtwo{degrade/deg-diff} on new people and \rqtwo{cuhk/degrade/deg-diff} on new
+cameras, significantly in every seed, at no cost on clean ones. Fourier domain
+adaptation onto our own shop camera lowers it on both, also in every seed.
 \end{abstract}
 
 \begin{IEEEkeywords}

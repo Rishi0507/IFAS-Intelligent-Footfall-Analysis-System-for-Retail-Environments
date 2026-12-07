@@ -3,7 +3,7 @@
   "date": "2026-12-07",
   "runs": 12,
   "baseline": "baseline",
-  "metric": "balanced accuracy on the PETA person-disjoint test split"
+  "metric": "balanced accuracy on whole PETA subsets CUHK"
  },
  "rows": [
   {

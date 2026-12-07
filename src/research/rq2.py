@@ -397,8 +397,12 @@ def aggregate(runs_dir, baseline="baseline", split_csv=None):
                 paired.append(entry)
             row["vs_baseline"] = paired
         rows.append(row)
+    # `evaluate` records what it scored (e.g. ["CUHK"], or "<column> test" when it
+    # finished a run on the split's test people, as `train` tests them).
+    scored = sorted({s for r in runs for s in r.get("subsets", []) if not s.endswith(" test")})
+    where = f"whole PETA subsets {', '.join(scored)}" if scored else "the PETA person-disjoint test split"
     return {"meta": {"date": time.strftime("%Y-%m-%d"), "runs": len(runs), "baseline": baseline,
-                     "metric": "balanced accuracy on the PETA person-disjoint test split"},
+                     "metric": f"balanced accuracy on {where}"},
             "rows": rows}
 
 

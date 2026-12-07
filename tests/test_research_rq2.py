@@ -135,9 +135,11 @@ def test_evaluate_scores_one_subset_in_every_cell_and_aggregates(tmp_path, image
     with gzip.open(out / "released_seed0.preds.gz", "rt", encoding="utf-8") as f:
         preds = json.load(f)
     assert preds["test_images"] == [f"{i}.png" for i in range(8)]
-    rows = {r["condition"]: r for r in aggregate(out)["rows"]}
+    agg = aggregate(out)
+    rows = {r["condition"]: r for r in agg["rows"]}
     assert set(rows) == {"baseline", "released"}
     assert rows["released"]["vs_baseline"][0]["clean_diff"] == 0
+    assert agg["meta"]["metric"] == "balanced accuracy on whole PETA subsets CUHK"
     # a finished run is read back, not scored again
     assert evaluate_run("unused", "released", 0, csv_path, tmp_path, out, model=None) == s
 

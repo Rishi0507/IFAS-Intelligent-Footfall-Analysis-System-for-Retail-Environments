@@ -446,10 +446,12 @@ def rq2(results=RESULTS, out=OUT):
         return None
     rows = doc["rows"]
     names = list(dict.fromkeys(n for r in rows for n, _, _ in _rq2_series(r)))
-    labels = {"clean": "PETA test", "degraded": "PETA test, degraded"}
+    labels = {"clean": "Clean", "degraded": "Degraded (mean of 17)"}
+    conditions = {"baseline": "Baseline", "degrade": "Degradation", "fda": "FDA",
+                  "fda+degrade": "FDA + degradation"}               # as Table II names them
     colours = dict(zip(names, [PICK, WARM, GREY, INK]))
     fig, ax = plt.subplots(figsize=(3.45, 2.0))
-    fig.subplots_adjust(left=0.16, right=0.98, top=0.9, bottom=0.3)
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.86, bottom=0.2)
     drawn, shown = 0, set()
     for i, r in enumerate(rows):
         for name, m, sd in _rq2_series(r):
@@ -459,9 +461,13 @@ def rq2(results=RESULTS, out=OUT):
                         elinewidth=0.9, capsize=2, label=None if name in shown else labels.get(name, name))
             shown.add(name)
             drawn += 1
-    ax.set_xticks(np.arange(len(rows)), [r["condition"] for r in rows], rotation=20, fontsize=6.6)
+    ax.set_xticks(np.arange(len(rows)), [conditions.get(r["condition"], r["condition"]) for r in rows],
+                  fontsize=6.6)
+    ax.set_xlim(-0.5, len(rows) - 0.5)
+    ax.margins(y=0.12)                                              # no point on the frame
     ax.set_ylabel("Gender balanced accuracy")
-    ax.legend(loc="lower right", frameon=False, fontsize=6.6)
+    # Above the axes, so it can never cover a point.
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(names), frameon=False, fontsize=6.6)
     fig.savefig(out / "rq2_adaptation.pdf")
     plt.close(fig)
     return drawn

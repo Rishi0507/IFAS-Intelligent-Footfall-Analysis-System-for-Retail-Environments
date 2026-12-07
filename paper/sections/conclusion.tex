@@ -1,5 +1,4 @@
-% Conclusion (task S3, Person B). The FDA sentence is written with the
-% remaining RQ2 runs.
+% Conclusion (task S3, Person B).
 \section{Conclusion}
 \label{sec:conclusion}
 We asked which of a footfall system's numbers hold up on CCTV. The reported
@@ -13,20 +12,14 @@ accuracy from \attr{gender/room/vit/acc} to \attr{gender/room/ensemble/acc},
 and to \attr{gender/room/ensemble/acc0.6}\% on the
 \attr{gender/room/ensemble/kept0.6}\% of people it still labels (RQ2).
 Training with simulated CCTV degradations, which also needs no target labels,
-makes the gender network more robust to them by \rqtwo{degrade/deg-diff} in
-balanced accuracy on unseen people, significant in \rqtwo{degrade/deg-sig}
-seeds, and costs nothing on clean images (RQ2).
-
-On the unseen CUHK camera domain, degradation augmentation improved mean
-balanced accuracy across degraded conditions by
-\rqtwo{cuhk/degrade/deg-diff} over the baseline, while clean-image performance
-remained comparable. FDA and the combined FDA--degradation approach did not
-improve degraded-image performance, so the cross-camera results support
-degradation augmentation but not FDA-based adaptation.
- Head counts from a crowded room
-inflate several-fold, while seat occupancy, which needs no identity, holds up
-(RQ3). The code, and a script that writes every number in this paper from its
-results files, are open.
+makes the gender network more robust to them, by \rqtwo{degrade/deg-diff} in
+balanced accuracy on unseen people and \rqtwo{cuhk/degrade/deg-diff} on unseen
+cameras, significantly in every seed, at no cost on clean images. Fourier
+domain adaptation onto one shop camera does the opposite: it lowers accuracy
+on both, in every seed, alone or combined with degradation (RQ2). Head counts
+from a crowded room inflate several-fold, while seat occupancy, which needs no
+identity, holds up (RQ3). The code, and a script that writes every number in
+this paper from its results files, are open.
 
 Two directions follow. Pooling a person's frames by their quality (sharpness,
 size, occlusion) rather than by a plain vote may lift per-person accuracy
