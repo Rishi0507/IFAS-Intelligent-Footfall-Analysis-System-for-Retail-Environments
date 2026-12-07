@@ -142,3 +142,29 @@ def test_build_transforms_rejects_bad_conditions():
         build_transforms(condition="mixup")
     with pytest.raises(ValueError, match="fda_targets"):
         build_transforms(condition="fda")
+
+
+class _FakeProc:
+    """Stands in for the ViT image processor (no download); picklable."""
+    def __call__(self, images, return_tensors="pt"):
+        import torch
+        arr = np.asarray(images.convert("RGB").resize((32, 32)), dtype=np.float32) / 255.0
+        return {"pixel_values": torch.from_numpy(arr).permute(2, 0, 1)[None]}
+
+
+@pytest.mark.parametrize("condition", ["baseline", "degrade", "fda", "fda+degrade"])
+def test_training_transforms_survive_pickling(condition, person, monkeypatch):
+    """DataLoader workers on Windows get the transform by pickling it; a
+    closure failed there with "Can't get local object"."""
+    import pickle
+    torch = pytest.importorskip("torch")
+    from src.training import transforms
+    monkeypatch.setattr(transforms, "_PROC", _FakeProc())
+    target = Image.fromarray(np.full((90, 40, 3), 230, np.uint8))
+    train_tf, val_tf = transforms.build_transforms(condition=condition, fda_targets=[target])
+    for tf in (train_tf, val_tf):
+        copy = pickle.loads(pickle.dumps(tf))
+        torch.manual_seed(0)
+        a = tf(person)
+        torch.manual_seed(0)
+        assert torch.equal(a, copy(person))
