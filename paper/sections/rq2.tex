@@ -148,4 +148,26 @@ FDA + degradation & \rqtwo{fda+degrade/diff} (\rqtwo{fda+degrade/sig}) & \rqtwo{
 \end{tabular}
 \end{table*}
 
-% ANSWER: written once all 12 runs and their CUHK scores are in.
+On the unseen CUHK camera domain, degradation augmentation achieved a mean
+balanced accuracy of \rqtwo{cuhk/degrade/degraded} across the 17 degraded
+test conditions, compared with \rqtwo{cuhk/baseline/degraded} for the
+baseline, an improvement of \rqtwo{cuhk/degrade/deg-diff}. This improvement
+was consistent across all three random seeds, with image-resampled confidence
+intervals remaining above zero in \rqtwo{cuhk/degrade/deg-sig} seeds, while
+clean-image performance remained comparable
+(\rqtwo{cuhk/degrade/clean} vs. \rqtwo{cuhk/baseline/clean}). In contrast,
+FDA reduced mean degraded accuracy to \rqtwo{cuhk/fda/degraded}, and
+combining FDA with degradation augmentation achieved
+\rqtwo{cuhk/fda+degrade/degraded}, indicating that FDA did not provide a
+benefit under the evaluated cross-camera conditions.
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{rq2_adaptation.pdf}
+\caption{Gender balanced accuracy on held-out PETA test people for each
+training condition. Points show the mean across three seeds; error bars show
+the standard deviation. Clean-image and degraded-image results are shown
+separately, with degraded performance averaged across the 17 CCTV conditions.}
+\label{fig:rq2-adaptation}
+\end{figure}
