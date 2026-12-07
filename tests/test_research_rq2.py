@@ -14,7 +14,7 @@ pytest.importorskip("cv2")
 from PIL import Image  # noqa: E402
 
 from src.research.rq2 import (  # noqa: E402
-    LabelledImages, aggregate, cell_name, cells, predict, run_name, score,
+    LabelledImages, aggregate, cell_name, cells, degraded_diff_ci, predict, run_name, score,
 )
 
 
@@ -68,7 +68,8 @@ def _fake_run(d, cond, seed, clean_correct):
         "condition": cond, "seed": seed, "test": {"clean": bal, "gaussian:2.0": bal},
         "packs": {}}), encoding="utf-8")
     with gzip.open(d / f"{run_name(cond, seed)}.preds.gz", "wt", encoding="utf-8") as f:
-        json.dump({"test_labels": labels, "test": {"clean": p}}, f)
+        json.dump({"test_images": [f"img{i}.bmp" for i in range(len(labels))], "test_labels": labels,
+                   "test": {"clean": p, "gaussian:2.0": p}}, f)
 
 
 def test_aggregate_means_over_seeds_and_pairs_with_baseline(tmp_path):
@@ -84,7 +85,29 @@ def test_aggregate_means_over_seeds_and_pairs_with_baseline(tmp_path):
     vs = rows["fda+degrade"]["vs_baseline"]
     assert [v["seed"] for v in vs] == [0, 1]
     assert vs[0]["clean_diff"] == pytest.approx(0.2) and vs[0]["mcnemar"]["c"] == 0
+    assert vs[0]["degraded_diff"]["value"] == pytest.approx(0.2)
+    assert vs[0]["degraded_diff"]["resampled"] == "images"
     assert "vs_baseline" not in rows["baseline"]
+
+
+def test_degraded_bootstrap_brackets_the_difference_and_resamples_people():
+    labels = [0, 1] * 50
+    good = [float(l) for l in labels]                                 # always right
+    bad = [float(l) if i % 5 else 1.0 - l for i, l in enumerate(labels)]   # wrong on every fifth
+    run = lambda p: {"test_images": [f"i{i}" for i in range(100)], "test_labels": labels,
+                     "test": {"blur": p, "jpeg": p}}
+    d, lo, hi = degraded_diff_ci(run(good), run(bad), ["blur", "jpeg"], n_boot=500)
+    assert d == pytest.approx(0.2) and 0 < lo <= d <= hi
+    d0, lo0, hi0 = degraded_diff_ci(run(bad), run(bad), ["blur", "jpeg"], n_boot=200)
+    assert d0 == lo0 == hi0 == 0
+    # Two images per person: fewer independent units, so a wider interval.
+    _, plo, phi = degraded_diff_ci(run(good), run(bad), ["blur", "jpeg"],
+                                   groups=[i // 2 for i in range(100)], n_boot=500)
+    assert phi - plo >= (hi - lo) * 0.9
+    with pytest.raises(ValueError):
+        other = run(bad)
+        other["test_images"] = other["test_images"][::-1]
+        degraded_diff_ci(run(good), other, ["blur"])
 
 
 # ------------------------------------------------- scoring a kept checkpoint

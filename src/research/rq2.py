@@ -284,11 +284,62 @@ def evaluate_run(ckpt, condition, seed, images_csv, peta_root, out_dir, subsets=
     return summary
 
 
-def aggregate(runs_dir, baseline="baseline"):
+def degraded_diff_ci(a, b, cells, groups=None, n_boot=2000, alpha=0.05, seed=0):
+    """Paired bootstrap of the difference in degraded-mean balanced accuracy
+    between two runs scored on the same images (a minus b): resample groups
+    (people, or images when `groups` is None) with replacement, recompute both
+    runs' balanced accuracy in every cell, and average the cell differences.
+    Returns (point difference, lo, hi)."""
+    if a["test_images"] != b["test_images"]:
+        raise ValueError("the two runs were not scored on the same images")
+    lab = np.asarray(a["test_labels"])
+    n = len(lab)
+    gid = np.arange(n) if groups is None else np.unique(np.asarray(groups), return_inverse=True)[1]
+    n_groups = int(gid.max()) + 1
+    # Indicator columns, per cell: [a correct & class k, b correct & class k] for k = 0, 1.
+    cols = []
+    for c in cells:
+        ca = (np.asarray(a["test"][c]) >= 0.5).astype(int) == lab
+        cb = (np.asarray(b["test"][c]) >= 0.5).astype(int) == lab
+        for k in (0, 1):
+            cols += [ca & (lab == k), cb & (lab == k)]
+    hits = np.stack(cols, axis=1).astype(np.float64)                 # n x (cells * 4)
+    cls = np.stack([lab == 0, lab == 1], axis=1).astype(np.float64)  # n x 2
+
+    def diff(w):                                                     # w: (..., n) image weights
+        h = (w @ hits).reshape(*w.shape[:-1], len(cells), 2, 2)      # cell, class, run
+        tot = (w @ cls)[..., None, :, None]                          # class
+        bal = (h / np.maximum(tot, 1e-12)).mean(axis=-2)             # mean over classes -> cell, run
+        return (bal[..., 0] - bal[..., 1]).mean(axis=-1)             # mean over cells of a - b
+
+    point = float(diff(np.ones(n)))
+    rng = np.random.default_rng(seed)
+    boots = []
+    for start in range(0, n_boot, 250):                              # in chunks, to bound memory
+        k = min(250, n_boot - start)
+        counts = np.stack([np.bincount(rng.integers(0, n_groups, n_groups), minlength=n_groups)
+                           for _ in range(k)])
+        boots.append(diff(counts[:, gid].astype(np.float64)))
+    boots = np.concatenate(boots)
+    lo, hi = np.quantile(boots, [alpha / 2, 1 - alpha / 2])
+    return point, float(lo), float(hi)
+
+
+def image_groups(split_csv):
+    """{image: person} from a split CSV with image, subset and pid columns, so a
+    bootstrap can resample people; images of one person share a group."""
+    import csv
+    with open(split_csv, newline="", encoding="utf-8") as f:
+        return {r["image"]: f"{r['subset']}/{r['pid']}" for r in csv.DictReader(f)}
+
+
+def aggregate(runs_dir, baseline="baseline", split_csv=None):
     """Mean and sd over seeds per condition and test cell, plus each condition's
-    difference from the baseline with the same seed (McNemar per seed on the
-    clean test set)."""
+    difference from the baseline with the same seed: McNemar on the clean test
+    set, and a paired bootstrap of the degraded-mean difference that resamples
+    people when `split_csv` maps images to people (images otherwise)."""
     from src.research.stats import mcnemar, mean_sd
+    groups_of = image_groups(split_csv) if split_csv else None
     runs_dir = Path(runs_dir)
     runs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(runs_dir.glob("*.json"))]
     by_cond = defaultdict(dict)
@@ -326,7 +377,13 @@ def aggregate(runs_dir, baseline="baseline"):
                 ca = (np.asarray(a["test"]["clean"]) >= 0.5).astype(int) == lab
                 cb = (np.asarray(b["test"]["clean"]) >= 0.5).astype(int) == lab
                 diff = seeds[seed]["test"]["clean"]["balanced_accuracy"] - by_cond[baseline][seed]["test"]["clean"]["balanced_accuracy"]
-                paired.append({"seed": seed, "clean_diff": round(diff, 4), "mcnemar": mcnemar(ca, cb)})
+                entry = {"seed": seed, "clean_diff": round(diff, 4), "mcnemar": mcnemar(ca, cb)}
+                if degraded:
+                    groups = [groups_of[i] for i in a["test_images"]] if groups_of else None
+                    d, lo, hi = degraded_diff_ci(a, b, degraded, groups=groups)
+                    entry["degraded_diff"] = {"value": round(d, 4), "lo": round(lo, 4), "hi": round(hi, 4),
+                                              "resampled": "people" if groups else "images"}
+                paired.append(entry)
             row["vs_baseline"] = paired
         rows.append(row)
     return {"meta": {"date": time.strftime("%Y-%m-%d"), "runs": len(runs), "baseline": baseline,
@@ -372,6 +429,8 @@ def main():
     a = sub.add_parser("aggregate")
     a.add_argument("--runs", required=True)
     a.add_argument("--out", required=True)
+    a.add_argument("--split", help="split CSV mapping images to people, so the degraded bootstrap "
+                                   "resamples people (leave out for CUHK: images)")
     args = p.parse_args()
 
     if args.cmd == "split":
@@ -393,7 +452,7 @@ def main():
         evaluate_run(args.ckpt, args.condition, args.seed, args.images, args.peta_root, args.out,
                      subsets=args.subsets, eval_batch_size=args.eval_batch_size)
     else:
-        out = aggregate(args.runs)
+        out = aggregate(args.runs, split_csv=args.split)
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(out, indent=1), encoding="utf-8")
         print(f"{out['meta']['runs']} runs -> {args.out}")
