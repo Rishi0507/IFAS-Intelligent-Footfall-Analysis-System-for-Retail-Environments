@@ -62,6 +62,8 @@ Put the models, the two CSVs and PETA in one Drive folder, say `MyDrive/ifas_han
 - `split_identity_all.csv`
 - PETA, as a zip or a folder
 
+If the folder was shared with you rather than made by you, open it in Drive and choose **Organize → Add shortcut → My Drive** first. Otherwise Colab cannot see it under `MyDrive`. Set `H` below to the shortcut's name. If PETA arrives as a `PETA/` folder that already holds the two CSVs, copy that folder to `data/PETA`.
+
 Choose Runtime → Change runtime type → T4 GPU, then run these cells:
 
 ```python
