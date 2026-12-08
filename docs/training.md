@@ -1,4 +1,4 @@
-# Two-stage fine-tuning guide (Gender) and Age Attribute Model Guide
+# Two-stage fine-tuning guide (Gender) &  Age Attribute Model Guide
 
 This document explains the **what** and **why** of two-stage fine-tuning. The **how** is in `training_pipeline.ipynb` - open it in Colab and run the cells.
 
@@ -29,8 +29,10 @@ This keeps the age model directly comparable to the published baseline, rather t
 
 ## Stage 1 - PETA
 
-- **Phase A** (3 epochs, linear probe): backbone frozen, head only @ LR 1e-3.
-- **Phase B** (10 epochs, full fine-tune): backbone unfrozen @ LR 1e-5 with cosine decay + 10% warmup.
+- **Phase A** (4 epochs, linear probe): backbone frozen, head only @ LR 1e-3.
+- **Phase B** (10 epochs, full fine-tune): backbone unfrozen @ LR 1e-5 with cosine decay + 20% warmup.
+- Weight decay 0.3. These are the values the Stage 1 sensitivity study selected; `TrainConfig` and
+  both notebooks use them.
 - Best checkpoint saved to `checkpoints/stage1/best/` and copied to Google Drive.
 - `transformers` is pinned to 5.6.2 in the notebooks and `requirements.txt`, the version both
   gender checkpoints load under strictly. Versions rename the ViT weight keys, so keep the two in step.
@@ -38,8 +40,8 @@ This keeps the age model directly comparable to the published baseline, rather t
 ### Research conditions (RQ2)
 
 `build_transforms` in `src/training/transforms.py` switches the training transform: `baseline`,
-`degrade` (CCTV degradations), `fda` (Fourier Domain Adaptation onto unlabelled store frames) or
-`fda+degrade`.
+`degrade` (CCTV degradations),
+`fda` (Fourier Domain Adaptation onto unlabelled store frames) or `fda+degrade`.
 `target_frames(folder)` picks the FDA frames evenly from a folder such as the one
 `scripts/research/fda_frames.py` writes. The full study, every condition and seed with the
 held-out PETA test result, runs on Colab from `research_rq2_training.ipynb` through
@@ -53,7 +55,7 @@ held-out PETA test result, runs on Colab from `research_rq2_training.ipynb` thro
 
 ## Age model - PETA (single stage)
 
-- **Feature extraction**: each image is split into horizontal body regions. Per region, 16-bin RGB and HSV color histograms plus a uniform LBP texture histogram (radii 1, 2, 3), all L1-normalized, concatenated across regions.
+- **Feature extraction**: each image is split into 4 horizontal body regions. Per region, 16-bin RGB and HSV color histograms plus a uniform LBP texture histogram with 16 sampling points (radii 1, 2, 3), all L1-normalized, concatenated across regions.
 - **Per-attribute SVMs**: one SVM per age attribute (one vs rest), grid searched over a histogram-intersection kernel and an RBF kernel (`C` and `gamma`), best configuration per attribute chosen by validation mA.
 - No backbone to freeze or unfreeze and no linear probe / full fine-tune phases, it is a single training pass per attribute.
 - Best classifiers saved to `classifiers.pkl` (not pushed to Hugging Face Hub).

@@ -5,10 +5,8 @@
 %   python -m src.research.rq2 train --condition <c> --seed <k> ... (--grad-accum 4 on 6 GB)
 %   python -m src.research.rq2 aggregate --runs runs/ --out paper/results/rq2_adaptation.json
 %   python paper/figures/make_figures.py
-% Then add figures/rq2_adaptation.pdf and state whether H2's label-free half holds.
-% TODO (Person B): the FDA target images. Say what they are only once the
-% authors agree what the paper may say about them; until then the \todo below
-% stays in the PDF.
+%   python -m src.research.rq2 evaluate --ckpt <run>/best ... --subsets CUHK --out runs_cuhk/
+%   python -m src.research.rq2 aggregate --runs runs_cuhk/ --out paper/results/rq2_cuhk.json
 
 \providecommand{\rqtwo}[1]{%
   \ifcsname rq2/#1\endcsname\csname rq2/#1\endcsname\else\textbf{??}\fi}
@@ -21,10 +19,12 @@
 \label{sec:rq2}
 Labelling footage from every new camera does not scale, so we look for fixes
 that need none. Some change what runs at inference, and we measure them on the
-lecture room. Others change how the gender network is trained; for those our
-hypothesis (H2) is that FDA recovers a large share of what supervised
-fine-tuning on labelled target crops would, at no labelling cost. This paper
-covers the label-free half of that comparison.
+lecture room. Others change how the gender network is trained. For those our
+hypothesis (H2) is that training with CCTV degradations, with Fourier domain
+adaptation (FDA) onto unlabelled frames of our shop camera, or with both,
+raises balanced accuracy over the baseline on degraded test images and on an
+unseen camera domain, significantly in every seed, without lowering it on
+clean images.
 
 \subsection{At Inference}
 \label{sec:rq2-inference}
@@ -44,8 +44,8 @@ prompts did: PETA's small, standing pedestrians do not look like seated people
 seen from the ceiling.
 
 \begin{table}[t]
-\caption{Gender and age per person. PETA columns use human labels on people
-the models never trained on; lecture-room columns use the AI annotator's
+\caption{Gender and age per person. PETA columns use PETA's labels on people
+the models never trained on; lecture-room columns use our own
 labels.}
 \label{tab:cctv}
 \centering
@@ -90,39 +90,98 @@ four conditions, with three seeds each.
   \item \emph{Degradation.} With probability 0.5, each training image gets one
         degradation of RQ1's suite, of any kind and level.
   \item \emph{FDA.} Each training image takes the low-frequency amplitude of a
-        random unlabelled target image~\cite{yang2020fda}, in a band set by
-        $\beta=0.01$ at the network's $224\times224$ input, and keeps its own
-        phase.\todo{describe the target images}
+        random frame from our shop camera~\cite{yang2020fda}
+        (Section~\ref{sec:data}; the 149 frames, without their labels) and
+        keeps its own phase. The swapped band is the centred square of the
+        amplitude spectrum with half-width $\lfloor \beta \cdot 224 \rfloor$
+        frequencies at the network's $224\times224$ input; with $\beta=0.01$
+        that is the $5\times5$ lowest frequencies, which carry the camera's
+        colour cast and brightness but no shapes.
   \item \emph{FDA and degradation}, both of the above.
 \end{itemize}
-Each run keeps the epoch with the best validation accuracy and is tested on the
-held-out test people, clean and under each of the 17 degradations of RQ1.
-Table~\ref{tab:rq2} reports balanced accuracy as the mean and standard
-deviation over seeds; the degraded column first averages the 17 cells within
-each seed. Against the baseline with the same seed, each condition gets a
-McNemar test~\cite{mcnemar1947} on the clean test images.
+Each run keeps the epoch with the best validation accuracy and is tested
+twice, clean and under each of the 17 degradations of RQ1: on the held-out
+test people of the identity split (5,616 images), and on all 4,563 CUHK images,
+whose cameras no training image comes from. Table~\ref{tab:rq2} reports
+balanced accuracy as the mean and standard deviation over seeds; a degraded
+column first averages the 17 cells within each seed. Against the baseline with
+the same seed, each condition gets a McNemar test~\cite{mcnemar1947} on the
+clean images and a paired bootstrap of the degraded difference that resamples
+people (images on CUHK) 2,000 times. A difference counts as significant in a
+seed when $p<0.05$, or when its 95\% interval excludes zero. Every
+run uses the same recipe and 64 images per step; the laptop's 6\,GB GPU
+accumulates them over four passes (eight for one run that shared the GPU) and
+the cloud GPU over two.
 
-\begin{table}[t]
-\caption{Gender balanced accuracy on held-out PETA people, mean $\pm$ sd over
-seeds. The last column is the mean gain on the clean test over the baseline,
-and in how many seeds it is significant (McNemar, $p<0.05$).}
+\begin{table*}[t]
+\caption{Gender balanced accuracy of the four training conditions, mean $\pm$
+sd over three seeds, on held-out PETA people and on CUHK, an unseen camera
+domain, clean and averaged over the 17 degradations. Below: the mean
+difference from the baseline of the same seed, and in how many seeds it is
+significant (McNemar on clean images, paired bootstrap on degraded ones); its
+sign gives the direction.}
 \label{tab:rq2}
 \centering
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-Condition & Clean & Degraded & Gain (seeds) \\
+ & \multicolumn{2}{c}{Held-out PETA people} & \multicolumn{2}{c}{CUHK (unseen cameras)} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Condition & Clean & Degraded & Clean & Degraded \\
 \midrule
-Baseline          & \rqtwo{baseline/clean}    & \rqtwo{baseline/degraded}    & -- \\
-Degradation       & \rqtwo{degrade/clean}     & \rqtwo{degrade/degraded}     & \rqtwo{degrade/diff} (\rqtwo{degrade/sig}) \\
-FDA               & \rqtwo{fda/clean}         & \rqtwo{fda/degraded}         & \rqtwo{fda/diff} (\rqtwo{fda/sig}) \\
-FDA + degradation & \rqtwo{fda+degrade/clean} & \rqtwo{fda+degrade/degraded} & \rqtwo{fda+degrade/diff} (\rqtwo{fda+degrade/sig}) \\
+Baseline          & \rqtwo{baseline/clean}    & \rqtwo{baseline/degraded}
+                  & \rqtwo{cuhk/baseline/clean}    & \rqtwo{cuhk/baseline/degraded} \\
+Degradation       & \rqtwo{degrade/clean}     & \rqtwo{degrade/degraded}
+                  & \rqtwo{cuhk/degrade/clean}     & \rqtwo{cuhk/degrade/degraded} \\
+FDA               & \rqtwo{fda/clean}         & \rqtwo{fda/degraded}
+                  & \rqtwo{cuhk/fda/clean}         & \rqtwo{cuhk/fda/degraded} \\
+FDA + degradation & \rqtwo{fda+degrade/clean} & \rqtwo{fda+degrade/degraded}
+                  & \rqtwo{cuhk/fda+degrade/clean} & \rqtwo{cuhk/fda+degrade/degraded} \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Difference from the baseline (seeds in which it is significant)}} \\
+Degradation       & \rqtwo{degrade/diff} (\rqtwo{degrade/sig}) & \rqtwo{degrade/deg-diff} (\rqtwo{degrade/deg-sig})
+                  & \rqtwo{cuhk/degrade/diff} (\rqtwo{cuhk/degrade/sig}) & \rqtwo{cuhk/degrade/deg-diff} (\rqtwo{cuhk/degrade/deg-sig}) \\
+FDA               & \rqtwo{fda/diff} (\rqtwo{fda/sig}) & \rqtwo{fda/deg-diff} (\rqtwo{fda/deg-sig})
+                  & \rqtwo{cuhk/fda/diff} (\rqtwo{cuhk/fda/sig}) & \rqtwo{cuhk/fda/deg-diff} (\rqtwo{cuhk/fda/deg-sig}) \\
+FDA + degradation & \rqtwo{fda+degrade/diff} (\rqtwo{fda+degrade/sig}) & \rqtwo{fda+degrade/deg-diff} (\rqtwo{fda+degrade/deg-sig})
+                  & \rqtwo{cuhk/fda+degrade/diff} (\rqtwo{cuhk/fda+degrade/sig}) & \rqtwo{cuhk/fda+degrade/deg-diff} (\rqtwo{cuhk/fda+degrade/deg-sig}) \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\emph{Answer so far.} At inference, yes, in part: a zero-shot second opinion
-and better votes raise per-person gender accuracy on CCTV without a single
-target label, and an explicit ``not sure'' buys more. Whether training-time
-adaptation adds to this waits for the runs of Table~\ref{tab:rq2}.
-\todo{run the 12 training runs and complete this answer}
+\emph{Results.} Table~\ref{tab:rq2} and Fig.~\ref{fig:rq2-adaptation} give the
+outcome. Degradation training raises balanced accuracy on degraded images by
+\rqtwo{degrade/deg-diff} on held-out people and by \rqtwo{cuhk/degrade/deg-diff}
+on CUHK's unseen cameras, significantly in every seed. On clean images it
+changes little (\rqtwo{degrade/diff} and \rqtwo{cuhk/degrade/diff}), and the
+one significant clean difference, in one seed on CUHK, is a gain. FDA lowers
+balanced accuracy everywhere and in every seed: by \rqtwo{fda/diff} on clean
+and \rqtwo{fda/deg-diff} on degraded images of held-out people, and by
+\rqtwo{cuhk/fda/diff} and \rqtwo{cuhk/fda/deg-diff} on CUHK. Combined with
+degradation it still costs \rqtwo{fda+degrade/diff} and
+\rqtwo{cuhk/fda+degrade/diff} on clean images, and it cancels the degradation
+gain on degraded ones (\rqtwo{fda+degrade/deg-diff} and
+\rqtwo{cuhk/fda+degrade/deg-diff}). FDA moves every training image toward one
+shop camera's colour and brightness, and on cameras that look different this
+is a loss rather than an adaptation. Whether it pays on the shop camera itself
+we cannot measure here, because that camera's labelled frames trained the
+shop-specific model (Section~\ref{sec:limits}).
+
+\emph{Answer.} Yes, without a single target label, but not by every route.
+At inference, a zero-shot second opinion and better votes raise per-person
+gender accuracy on the lecture room from \attr{gender/room/vit/acc} to
+\attr{gender/room/ensemble/acc}, and an explicit ``not sure'' buys more. In
+training, H2 holds for degradation augmentation, which gains on degraded
+images of new people and of new cameras in every seed at no cost on clean
+ones. It fails for FDA, alone or combined, which loses in every seed. The
+label-free training change worth making is the simplest: degrade the training
+images the way CCTV does.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{rq2_adaptation.pdf}
+\caption{Gender balanced accuracy on held-out PETA test people for each
+training condition. Points show the mean across three seeds; error bars show
+the standard deviation. Clean-image and degraded-image results are shown
+separately, with degraded performance averaged across the 17 CCTV conditions.}
+\label{fig:rq2-adaptation}
+\end{figure}

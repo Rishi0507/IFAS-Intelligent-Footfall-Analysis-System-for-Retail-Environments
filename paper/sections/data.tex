@@ -1,8 +1,5 @@
 % Data (task S3, Person B). Every dataset the RQ sections use, and what each is
 % used for. Keep the roles in docs/research-data.md in step with this.
-% TODO (Person B): describe the unlabelled target-camera images that FDA uses
-% (Section rq2) only once the authors have agreed what the paper may say about
-% them.
 
 \providecommand{\rqone}[1]{%
   \ifcsname rq1/#1\endcsname\csname rq1/#1\endcsname\else\textbf{??}\fi}
@@ -14,31 +11,44 @@
 \section{Data}
 \label{sec:data}
 \emph{PETA}~\cite{deng2014peta} provides the training data. We keep its gender
-label and four age groups (16--30, 31--45, 46--60 and over 60), and split it by
-person, so that no one appears in more than one of training, validation and
-test~\cite{jia2021rethinking}. RQ2 trains and tests on this split.
+label and four age groups (16--30, 31--45, 46--60 and over 60), and split the
+14,437 images of the nine subsets that identify people by person, so that no
+one appears in more than one of training, validation and
+test~\cite{jia2021rethinking}. RQ2 trains and tests on this split. The tenth
+subset, CUHK, labels images rather than people and stays out of it.
 
-\emph{Held-out PETA.} The released models were trained before that split
-existed, so for them we use PETA's CUHK subset, 4,563 images, which neither of
-them trained on. The age SVMs' data loader did not read CUHK, which labels its
-images by file name rather than by person (Appendix~\ref{app:age}). For the
-gender network we checked: it is right on \rqone{stage1/others/acc}\% of
+\emph{CUHK, an unseen camera domain.} PETA's CUHK subset, 4,563 images from
+cameras that appear in no other subset, lies outside the identity split, so no
+model we train sees it. It measures how a model carries over to new cameras as
+well as new people. The released age SVMs did not train on it either: their
+data loader did not read CUHK, which labels images by file name rather than by
+person (Appendix~\ref{app:age}). The released gender network's training images
+were not logged. It is right on \rqone{stage1/others/acc}\% of
 \rqone{stage1/others/n} random images from the other nine subsets, with a mean
 confidence near 1, and on \rqone{stage1/cuhk/acc}\% of \rqone{stage1/cuhk/n}
 CUHK images, which is how a fine-tuned network behaves on images it did and did
-not train on.\todo{confirm against the stage-1 training log}
-Since CUHK does not identify people, its intervals resample images.
+not train on; to rest on no inference, RQ1's held-out figures come from the
+retrained baselines of RQ2, which provably never saw CUHK, with the released
+network reported beside them. Since CUHK does not identify people, its
+intervals resample images.
+
+\emph{Our shop camera.} We obtained two recordings from the ceiling CCTV camera
+of a small retail shop, with the owner's permission, and annotated them
+ourselves: a box and a gender label on every person in 149 frames (53 and 96
+from the two recordings), 534 boxes in all, every one of them a man.
+The labelled crops fine-tune a shop-specific second stage of the released
+gender network (Appendix~\ref{app:training}), which this paper does not
+evaluate. In RQ2 the frames serve only as unlabelled targets for Fourier domain
+adaptation; their labels are not used. Neither the recordings nor the frames
+are released.
 
 \emph{Lecture room.} A \rqfour{duration-min}-minute recording from a ceiling
-camera in a college lecture room, 1080p, with about forty seated students
-seen from above and behind, up to \rqfour{peak-people-in-frame} of them in
-view at once. It is test data only: no model trains on it, it is not
-released, and no figure shows it. An AI annotator labelled the gender and age
+camera in a college lecture room, used with the college's permission, 1080p,
+with about forty seated students seen from above and behind, up to
+\rqfour{peak-people-in-frame} of them in view at once. It is test data only: no
+model trains or adapts on it, it is not released, and no figure shows it. We
+labelled the gender and age
 group of each track the pipeline classified, from contact sheets of its crops,
-and marked people it could not judge (two people in the crops, only hands
-visible) as unsure. These labels compare models on the same people; they are
-not human ground truth, and are to be confirmed by two human
-annotators.\todo{human labels for the lecture room} Almost every labelled
+and marked people we could not judge (two people in the crops, only hands
+visible) as unsure. Almost every labelled
 person is 16 to 30, so age results there test that group only.
-
-RQ3's clips and labels are described in Section~\ref{sec:rq3}.

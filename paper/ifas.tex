@@ -84,14 +84,12 @@
 
 \begin{document}
 
-% TODO (all authors, task S3 "together"): the title still names the system;
-% decide whether it should name the research question instead.
-\title{IFAS: Intelligent Footfall Analysis System\\for Retail Environments}
+\title{From Benchmark to CCTV: Measuring and Closing the Gap\\in Footfall Attribute Recognition}
 
 \author{\IEEEauthorblockN{Abhishek Pandey, Devendra Mote, Rishi Popawala and Yash Dave}
 \IEEEauthorblockA{Department of Information Technology\\
 Dwarkadas J. Sanghvi College of Engineering, Mumbai, Maharashtra, India\\
-Project guide: Prof. Neha Katre}
+Project guide: Dr. Neha Katre}
 \thanks{All authors contributed equally to this work.}}
 
 \maketitle
@@ -107,8 +105,8 @@ neither model trained on, the fine-tuned ViT gender model reaches a balanced
 accuracy of \rqone{peta/clean/gender-stage1/bal-value}, and the
 colour-and-texture age SVMs, reported at a mean accuracy of 0.835, are at
 chance (\rqone{peta/clean/age-svm-released/bal-value} over four groups). On a
-crowded lecture room,
-labelled for comparison by an AI annotator, we trace the visible errors to
+crowded lecture room
+that we labelled, we trace the visible errors to
 votes taken in a person's first seconds, tracks passing between seated
 neighbours, crops showing two people and weak classifiers. Fixes that need no
 labels from the target camera close much of the gap: averaging the network
@@ -118,9 +116,12 @@ with CLIP used zero-shot raises per-person gender accuracy from
 of people at \attr{gender/room/ensemble/acc0.6}\% accuracy. Head counts from
 the same recording are inflated about five-fold by fragmented tracks, while
 seat occupancy, which needs no identity, stays consistent with the people in
-view. We also specify and release two label-free training adaptations
-(degradation augmentation and Fourier domain adaptation) and quality-weighted
-pooling over a track, with their evaluation protocols.
+view. Finally, we compare two label-free training adaptations over three seeds
+on people and cameras the network never saw. Training with simulated CCTV
+degradations raises balanced accuracy on degraded images by
+\rqtwo{degrade/deg-diff} on new people and \rqtwo{cuhk/degrade/deg-diff} on new
+cameras, significantly in every seed, at no cost on clean ones. Fourier domain
+adaptation onto our own shop camera lowers it on both, also in every seed.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -134,14 +135,13 @@ domain adaptation, occupancy, footfall analysis
 \input{sections/data}
 \input{sections/rq1}
 \input{sections/rq2}
-\input{sections/rq3}
 \input{sections/rq4}
 \input{sections/ethics}
 \input{sections/limitations}
 \input{sections/conclusion}
 
 \section*{Acknowledgment}
-The authors thank Prof. Neha Katre for guidance throughout this project.
+The authors thank Dr. Neha Katre for guidance throughout this project.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

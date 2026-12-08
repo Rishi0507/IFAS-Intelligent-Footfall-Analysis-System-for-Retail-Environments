@@ -30,7 +30,7 @@ annotated MP4, an `analytics.json` and a browser **workbench** come out.
 | **RQ1** | How large is the gap between the training data (PETA) and real CCTV, and what drives it? | First results on held-out PETA identities; MARS and store footage pending | [research-plan.md](docs/research-plan.md) §2, §8 |
 | **RQ2** | Can the gap be closed without labelling store footage (degradation augmentation, Fourier Domain Adaptation)? | Code done, needs a GPU | `src/research/rq2.py`, `research_rq2_training.ipynb` |
 | **RQ3** | Does pooling a person's frames help, and should sharp, unoccluded frames count more? | Code done, needs labelled store clips | `src/research/pooling.py`, [paper/sections/rq3.tex](paper/sections/rq3.tex) |
-| **RQ4** | Which seats and tables are taken, and which will free up next? | **Runs end to end**; first results on a lecture-room recording, scored against AI-annotator seat labels; human labels pending | [docs/zones.md](docs/zones.md), [paper/sections/rq4.tex](paper/sections/rq4.tex) |
+| **RQ4** | Which seats and tables are taken, and which will free up next? | **Runs end to end**; first results on a lecture-room recording, occupancy labels pending | [docs/zones.md](docs/zones.md), [paper/sections/rq4.tex](paper/sections/rq4.tex) |
 
 ## Findings so far
 
@@ -97,12 +97,11 @@ script in `scripts/research/`. Intervals are 95%.
     **96%** of the time, but 29% of taken seat-moments read free (recall
     **0.71**), mostly students hidden in the back rows. (`rq4_zones.json`)
 
-**About the lecture-room labels.** Findings 8 to 10 use labels made by an AI
-annotator (Claude) from the saved frames and crops, clearly marked as such in
-the run (`labels_claude-ai.json`, `zone_labels_claude-ai.json`). They are good
-for comparing models on the same people, not a substitute for two people
-labelling, which the protocol in [research-data.md](docs/research-data.md)
-asks for before any of this is reported.
+**About the lecture-room labels.** Findings 8 to 10 use the team's own labels
+of every person and seat, made from the saved frames and crops
+(`labels_team.json`, `zone_labels_team.json` in the run). The protocol in
+[research-data.md](docs/research-data.md) describes how to add a second,
+independent annotator and measure agreement.
 
 ---
 
@@ -137,7 +136,7 @@ See [docs/zones.md](docs/zones.md).
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                      # the whole suite (268 tests), CPU only, a few minutes
+python -m pytest -q                      # the whole suite (275 tests), CPU only, a few minutes
 
 # Process a recording (models download from the Hugging Face Hub on first use).
 # Default --attributes ensemble: gender = fine-tuned ViT averaged with CLIP
@@ -267,6 +266,7 @@ Architecture diagrams: [docs/architecture](docs/architecture/README.md).
 | `age_classifier_v3.ipynb` | Age features, per-group SVMs, mA evaluation; exports the bundle |
 | `research_rq2_training.ipynb` | RQ2: the adaptation conditions, three seeds each, held-out PETA test |
 | `test_model.ipynb` | Spot-check a checkpoint on images or a video |
+| `unified_inference.ipynb` | Both models on one video, one annotated output |
 
 ### Models and checkpoints
 

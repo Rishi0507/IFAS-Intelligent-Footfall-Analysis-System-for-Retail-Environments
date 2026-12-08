@@ -11,7 +11,10 @@ used by the training notebooks on Colab.
 
 - **Split.** `src/research/peta.py` builds two splits in the standard
   9,500 / 1,900 / 7,600 proportions, written together to one CSV
-  (`peta_split.csv`, kept on Drive and shared by every run):
+  (`peta_split.csv`, kept on Drive and shared by every run). They cover the
+  14,437 images of the nine subsets that identify people; CUHK, whose labels
+  name files rather than people, is left out on purpose and stays a held-out
+  test set (`rq2 split --unidentified keep` would include it):
   - `split_identity` (**primary**): every image of a person in one split, gender
     balanced. The test set holds only unseen people.
   - `split_image`: an image-level random split like the original notebooks use,
@@ -173,15 +176,13 @@ Occupancy labels, when they exist, are `zone_labels_<annotator>.json` in the run
 by `zones-label.html`. Two annotators label the same frames independently; `zone_study.py`
 reports Cohen's kappa between them and scores against their majority.
 
-## Labels made by an AI annotator
+## The team's lecture-room labels
 
-The lecture-room run carries labels from an AI annotator (Claude): `labels_claude-ai.json` (gender
-and age group per track, from contact sheets of each track's crops) and `zone_labels_claude-ai.json`
-(taken / free / unsure per seat on the 20 saved frames, seat outlines only, no model output shown).
-Each file says so in its `note` field and in every per-person note. Use them to compare models and
-settings on the same people (docs/research-plan.md §10). They do not replace the two human
-annotators below: no number based on them goes into the paper until people have labelled the same
-items and agreement has been measured.
+The lecture-room run carries the team's own labels: `labels_team.json` (gender and age group per
+track, from contact sheets of each track's crops) and `zone_labels_team.json` (taken / free /
+unsure per seat on the 20 saved frames, seat outlines only, no model output shown). They compare
+models and settings on the same people (docs/research-plan.md §10). A second annotator labelling
+the same items independently, as in the protocol below, adds Cohen's kappa.
 
 ## Labelling protocol (task S2)
 

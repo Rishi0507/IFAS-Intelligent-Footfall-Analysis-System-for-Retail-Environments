@@ -22,7 +22,9 @@ import math
 from pathlib import Path
 
 import matplotlib as mpl
-import matplotlib.pyplot as plt
+
+mpl.use("Agg")      # files only: never open a window or need Tk
+import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
@@ -444,10 +446,12 @@ def rq2(results=RESULTS, out=OUT):
         return None
     rows = doc["rows"]
     names = list(dict.fromkeys(n for r in rows for n, _, _ in _rq2_series(r)))
-    labels = {"clean": "PETA test", "degraded": "PETA test, degraded"}
+    labels = {"clean": "Clean", "degraded": "Degraded (mean of 17)"}
+    conditions = {"baseline": "Baseline", "degrade": "Degradation", "fda": "FDA",
+                  "fda+degrade": "FDA + degradation"}               # as Table II names them
     colours = dict(zip(names, [PICK, WARM, GREY, INK]))
     fig, ax = plt.subplots(figsize=(3.45, 2.0))
-    fig.subplots_adjust(left=0.16, right=0.98, top=0.9, bottom=0.3)
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.86, bottom=0.2)
     drawn, shown = 0, set()
     for i, r in enumerate(rows):
         for name, m, sd in _rq2_series(r):
@@ -457,9 +461,13 @@ def rq2(results=RESULTS, out=OUT):
                         elinewidth=0.9, capsize=2, label=None if name in shown else labels.get(name, name))
             shown.add(name)
             drawn += 1
-    ax.set_xticks(np.arange(len(rows)), [r["condition"] for r in rows], rotation=20, fontsize=6.6)
+    ax.set_xticks(np.arange(len(rows)), [conditions.get(r["condition"], r["condition"]) for r in rows],
+                  fontsize=6.6)
+    ax.set_xlim(-0.5, len(rows) - 0.5)
+    ax.margins(y=0.12)                                              # no point on the frame
     ax.set_ylabel("Gender balanced accuracy")
-    ax.legend(loc="lower right", frameon=False, fontsize=6.6)
+    # Above the axes, so it can never cover a point.
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(names), frameon=False, fontsize=6.6)
     fig.savefig(out / "rq2_adaptation.pdf")
     plt.close(fig)
     return drawn
@@ -505,27 +513,42 @@ def rq1_numbers(results=RESULTS, out=OUT):
 
 def rq2_numbers(results=RESULTS, out=OUT):
     r"""paper/figures/rq2_numbers.tex: every RQ2 training-condition number the
-    text quotes, as \rqtwo{key}, from rq2_adaptation.json (src/research/rq2.py
-    aggregate). Keys are <condition>/<measure>, e.g. fda/clean. Until the runs
-    exist the file holds only this header and every number prints as ??."""
-    lines = ["% Written by make_figures.py from results/rq2_adaptation.json. Do not edit."]
-    doc = _results("rq2_adaptation.json", results)
-    if doc:
-        def put(key, val):
-            lines.append(f"\\expandafter\\def\\csname rq2/{key}\\endcsname{{{val}}}")
+    text quotes, as \rqtwo{key}, from rq2_adaptation.json (held-out PETA people)
+    and rq2_cuhk.json (the same checkpoints on CUHK), both written by
+    src/research/rq2.py aggregate. Keys are <condition>/<measure>, e.g.
+    fda/clean, and cuhk/<condition>/<measure> for CUHK. diff and deg-diff are the
+    mean gain over the same-seed baseline on clean and degraded images; sig and
+    deg-sig count the seeds whose difference is significant in either direction
+    (McNemar p < 0.05; a 95% paired-bootstrap interval that excludes zero), so
+    the sign of the diff says which way. Missing numbers print as ??."""
+    lines = ["% Written by make_figures.py from results/rq2_adaptation.json and",
+             "% rq2_cuhk.json. Do not edit."]
 
-        put("runs", doc["meta"]["runs"])
+    def put(key, val):
+        lines.append(f"\\expandafter\\def\\csname rq2/{key}\\endcsname{{{val}}}")
+
+    def signed(x):                                   # math mode: a true minus sign, not a hyphen
+        return f"${round(x, 3) + 0.0:+.3f}$"                               # + 0.0: no "-0.000"
+
+    for fname, prefix in (("rq2_adaptation.json", ""), ("rq2_cuhk.json", "cuhk/")):
+        doc = _results(fname, results)
+        if not doc:
+            continue
+        put(f"{prefix}runs", doc["meta"]["runs"])
         for r in doc["rows"]:
-            c = r["condition"]
+            c = prefix + r["condition"]
             put(f"{c}/seeds", len(r["seeds"]))
             for name, m, sd in _rq2_series(r):
                 put(f"{c}/{name}", f"{m:.3f} $\\pm$ {sd:.3f}")
                 put(f"{c}/{name}-value", f"{m:.3f}")
             vs = r.get("vs_baseline") or []
             if vs:
-                diff = sum(v["clean_diff"] for v in vs) / len(vs)
-                put(f"{c}/diff", f"{round(diff, 3) + 0.0:+.3f}")            # + 0.0: no "-0.000"
+                put(f"{c}/diff", signed(sum(v["clean_diff"] for v in vs) / len(vs)))
                 put(f"{c}/sig", f"{sum(v['mcnemar']['p'] < 0.05 for v in vs)} of {len(vs)}")
+            dd = [v["degraded_diff"] for v in vs if v.get("degraded_diff")]
+            if dd:
+                put(f"{c}/deg-diff", signed(sum(d["value"] for d in dd) / len(dd)))
+                put(f"{c}/deg-sig", f"{sum(d['lo'] > 0 or d['hi'] < 0 for d in dd)} of {len(dd)}")
     (out / "rq2_numbers.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -822,7 +845,10 @@ def attr_numbers(results=RESULTS, out=OUT):
     rq1 = _results("rq1_gap.json", results)
     if rq1:
         for r in rq1["rows"]:
-            if r.get("task") == "age" and r.get("balanced_accuracy"):
+            # The clean CUHK row only: rq1_gap.json also holds one row per
+            # degradation, and a later definition of the same macro would win.
+            if (r.get("task") == "age" and r.get("domain") == "peta" and r.get("condition") == "clean"
+                    and r.get("balanced_accuracy")):
                 put("age/cuhk/svm/bal", f3(r["balanced_accuracy"]["value"]))
     drift = _results("identity_drift.json", results)
     if drift:

@@ -2,8 +2,8 @@
 % stage1_training_data_check.json (\rqone, figures/rq1_numbers.tex) and from
 % attributes.json, label_check_before.json, identity_gap.json and
 % identity_drift.json (\attr, figures/attr_numbers.tex). The degraded-PETA
-% numbers print as ?? until scripts/research/eval_frames.py --domain
-% peta-degraded has run; then add figures/rq1_gap.pdf (make_figures.py rq1).
+% numbers come from scripts/research/eval_frames.py --domain peta-degraded
+% (run 2026-12-07 on all 4,563 CUHK images).
 
 \providecommand{\rqone}[1]{%
   \ifcsname rq1/#1\endcsname\csname rq1/#1\endcsname\else\textbf{??}\fi}
@@ -26,18 +26,21 @@ people~\cite{efron1993bootstrap}.
 four groups (Appendix~\ref{app:training}), both on image-level splits. In such
 a split about three in four test images (74 to 75\% over five random splits)
 show a person who is also in the training set, the problem Jia et
-al.~\cite{jia2021rethinking} found in PETA's standard partition. On the
-\rqone{peta/clean/gender-stage1/n} CUHK images that neither model trained on,
-the gender network's accuracy is \rqone{peta/clean/gender-stage1/acc} and its
-balanced accuracy \rqone{peta/clean/gender-stage1/bal}: lower, but still
-useful. The age SVMs fall much further. Their accuracy of
+al.~\cite{jia2021rethinking} found in PETA's standard partition. To measure
+the gender network without that leak we retrained it with the same recipe on
+the identity split (Section~\ref{sec:data}), three times with different seeds;
+these are the baselines of RQ2. On held-out people their balanced accuracy is
+\rqtwo{baseline/clean}, and on CUHK, where the cameras are new as well,
+\rqtwo{cuhk/baseline/clean}. New cameras cost nothing here, and CUHK is if
+anything the easier set, so on PETA the gap is the cost of new people. The
+released network, on the \rqone{peta/clean/gender-stage1/n}
+CUHK images, reaches \rqone{peta/clean/gender-stage1/bal}. Lower than
+reported, but still useful. The age SVMs fall much further. On CUHK, which
+their training did not read, their accuracy of
 \rqone{peta/clean/age-svm-released/acc} looks reasonable, but their balanced
 accuracy, which weighs the four groups equally, is
 \rqone{peta/clean/age-svm-released/bal}, no better than the 0.25 of guessing,
-and their mA is \rqone{peta/clean/age-svm-released/mA}. The drop mixes two
-effects that CUHK cannot separate: no person in it was seen in training, and
-it is a subset whose cameras the models never saw. The identity-disjoint split
-of RQ2 separates them for gender.
+and their mA is \rqone{peta/clean/age-svm-released/mA}.
 
 \emph{Image quality.} If lost detail drove the gap, a crop's share of
 high-frequency energy should predict whether the model gets it right. On clean
@@ -53,7 +56,18 @@ gender network's balanced accuracy is
 \rqone{peta-degraded/resolution@16/age-svm-released/bal-value}; with half the
 body cut off, \rqone{peta-degraded/truncation@0.5/gender-stage1/bal-value} and
 \rqone{peta-degraded/truncation@0.5/age-svm-released/bal-value}.
-\todo{run eval\_frames.py on degraded PETA and state whether H1 holds}
+H1 does not hold, in either half. The SVMs have nothing left to lose: their
+balanced accuracy stays between 0.23 and 0.26 in every one of the 17
+conditions, as on clean images, so they are at chance throughout. And the
+network is hurt least by truncation: with the lower half of the body cut off
+it keeps \rqone{peta-degraded/truncation@0.5/gender-stage1/bal-value}, against
+\rqone{peta/clean/gender-stage1/bal-value} on clean images. It loses most to
+blur (\rqone{peta-degraded/gaussian@3.0/gender-stage1/bal-value} at
+$\sigma=3$, \rqone{peta-degraded/motion@15/gender-stage1/bal-value} under
+15-pixel motion blur), to a side half hidden
+(\rqone{peta-degraded/occlusion@0.5/gender-stage1/bal-value}) and to low
+resolution. The network reads gender mostly from the upper body and from fine
+detail, so it needs sharp crops more than whole ones.
 
 \emph{A real CCTV recording.} In the lecture room
 (Section~\ref{sec:data}) the pipeline as released labelled
@@ -83,4 +97,6 @@ Section~\ref{sec:rq4}.
 unseen PETA images and more on CCTV, and the age SVMs are at chance as soon as
 the people are new. On CCTV, the system around the classifier (when it votes,
 what its track holds and what its crop shows) matters as much as the
-classifier itself, and on clean images sharpness does not predict the errors.
+classifier itself. On clean images sharpness does not predict the errors, but
+blur and low resolution, more than a cut-off body, are what the network cannot
+absorb.

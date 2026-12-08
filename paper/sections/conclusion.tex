@@ -1,5 +1,4 @@
-% Conclusion (task S3, Person B). Rewrite the RQ2 and RQ3 sentences once their
-% results exist.
+% Conclusion (task S3, Person B).
 \section{Conclusion}
 \label{sec:conclusion}
 We asked which of a footfall system's numbers hold up on CCTV. The reported
@@ -11,8 +10,18 @@ and fixes that need no target labels (a zero-shot CLIP opinion, votes spread
 over the stay, stricter tracking and an explicit ``not sure'') raised gender
 accuracy from \attr{gender/room/vit/acc} to \attr{gender/room/ensemble/acc},
 and to \attr{gender/room/ensemble/acc0.6}\% on the
-\attr{gender/room/ensemble/kept0.6}\% of people it still labels (RQ2). Head counts from a crowded room inflate several-fold,
-while seat occupancy, which needs no identity, holds up (RQ4). Whether
-training-time adaptation and quality-weighted pooling add to this is set up,
-with its protocol, and waits for its runs (RQ2, RQ3). The code, and a script
-that writes every number in this paper from its results file, are open.
+\attr{gender/room/ensemble/kept0.6}\% of people it still labels (RQ2).
+Training with simulated CCTV degradations, which also needs no target labels,
+makes the gender network more robust to them, by \rqtwo{degrade/deg-diff} in
+balanced accuracy on unseen people and \rqtwo{cuhk/degrade/deg-diff} on unseen
+cameras, significantly in every seed, at no cost on clean images. Fourier
+domain adaptation onto one shop camera does the opposite: it lowers accuracy
+on both, in every seed, alone or combined with degradation (RQ2). Head counts
+from a crowded room inflate several-fold, while seat occupancy, which needs no
+identity, holds up (RQ3). The code, and a script that writes every number in
+this paper from its results files, are open.
+
+Two directions follow. Pooling a person's frames by their quality (sharpness,
+size, occlusion) rather than by a plain vote may lift per-person accuracy
+further, and on footage where people come and go, seat timelines can predict
+which seat will free up next.

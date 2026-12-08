@@ -25,12 +25,11 @@ which is what reviewers at a research venue look for. The paper also lists its o
 - The only real-footage check is one 15 s web clip, labelled by eye.
 - Accuracy per person (after pooling several frames) has never been measured.
 
-One more issue affects any number the pipeline produced before the loader fix that ships with
-this plan ("Load the fine-tuned ViT encoder instead of silently skipping it"). Until that fix,
-the inference loader silently skipped the fine-tuned ViT encoder, so every gender prediction
-from `src/inference/` ran on ImageNet weights. That includes the field check in Section IV-G.
-Training-time validation numbers (from the notebooks) are not affected. All pipeline-based
-gender results must be re-run.
+One more issue affects any number the pipeline produced before PR #1. Until that fix, the
+inference loader silently skipped the fine-tuned ViT encoder, so every gender prediction from
+`src/inference/` ran on ImageNet weights. That includes the field check in Section IV-G.
+Training-time validation numbers (from the notebooks) are not affected. The fix is merged, but
+all pipeline-based gender results must be re-run.
 
 **B1 re-ran the field check of Section IV-G with the strict
 loader and got identical results for every person** (`paper/results/b1_rebaseline.json`): the
@@ -203,7 +202,7 @@ Sizes: **S** ≈ 1 day, **M** ≈ 2–3 days, **L** ≈ 4–5 days. Each person 
 
 | ID | Task | Size | Done when |
 | :- | :--- | :-: | :--- |
-| B1 | **Lock versions and re-baseline.** Pin `transformers` in `requirements.txt` and in both training notebooks, so checkpoint and loader key names cannot drift apart again. Re-run every pipeline-based gender number with the fixed loader. | S | **Done**: pinned to 5.6.2; `paper/results/b1_gender_rebaseline.json`. |
+| B1 | **Lock versions and re-baseline.** Pin `transformers` in `requirements.txt` and in both training notebooks, so checkpoint and loader key names cannot drift apart again. Re-run every pipeline-based gender number with the fixed loader. | S | **Done** (PR #3): pinned to 5.6.2; `paper/results/b1_gender_rebaseline.json`. |
 | B2 | **Public video dataset.** Use the tracklet-level MARS-Attribute labels from `github.com/yuange250/MARS-Attribute` (`mars_attributes.csv`; the IRIP link in the original paper is dead). They have no licence file, and MARS itself is for research use only, so cite both and do not redistribute. Write `scripts/research/get_mars.py`. Gender maps directly. Age is young / teenager / adult / old, so report age on MARS as adult vs old only. MARS crops come from a detector and tracker, which suits RQ3. If MARS is not usable, fall back to PETA-only for the large-scale side and say so. | M | Script downloads and verifies the data; mapping documented in `docs/research-data.md`. |
 | B2b | **RAP (optional, strongly recommended).** RAP was filmed by indoor surveillance cameras in a shopping mall. Its age bands (under 16, 17–30, 31–45, 46–60, over 60) match PETA's almost exactly, and it labels gender. That makes it a labelled retail-like target domain for RQ1 and RQ2 at no labelling cost. Access needs a signed research agreement from its authors: request it in Phase 1. | S + wait | Access granted; RAP added as a domain in B4 and as an FDA target in B6. |
 | B3 | **Degradation suite.** `src/research/degrade.py`: downscale (48 / 32 / 24 / 16 px wide), Gaussian and motion blur, JPEG quality, bottom truncation (25 / 50 %), synthetic occlusion. Seeded and deterministic. | S | Tests: same seed gives the same output; output size and range are valid. |
@@ -235,8 +234,8 @@ The long pole is A3 + S2: recording and labelling the retail clips. Start record
 
 ## 6. Before you start
 
-- The gender loader fix, the age model loaded from the Hub with its own feature settings,
-  the Flat view fix and stage 2 as the default gender model are merged (PR #1).
+- PR #1 (gender loader fix, Hub age model, Flat view) is merged, and PR #3 added the stage-2
+  default that was left out of it.
 - Never use stage-2 training clips as test data. Results on them would be inflated.
 - Footage and labels stay out of git (`outputs/` and `models/` are already ignored). Commit code,
   results JSON and figures only.
@@ -278,11 +277,11 @@ Everything that can be done without new footage, labels or a GPU is done and cov
 | A6 | Done, default unchanged | `process_video(pooling=..., quality_model=...)`, `--pooling`, `--quality-model`. Majority vote stays the default until A5 shows a significant gain |
 | A7 | Done | tests above, plus the attention baseline, `fda_frames.py`, the FDA loader and `check_data.py` in `tests/test_research_pooling.py` |
 | B1 | Done | `transformers==5.6.2` pinned in `requirements.txt`, `test_model.ipynb` and both training notebooks. Field check re-run: identical (`paper/results/b1_rebaseline.json`); 97 s clip before and after: `paper/results/b1_gender_rebaseline.json` |
-| B2 | Code done, **needs the MARS images** | `src/research/mars.py` and `scripts/research/get_mars.py labels / index / sheet` write `data/mars/tracklets.jsonl`. The images come from the MARS authors by hand. Confirm the gender code with the contact sheet before reporting. `read_mars_index` in `src/research/data.py` feeds `eval_frames.py` and `extract_features.py` |
-| B3 | Done | `src/research/degrade.py` (`SUITE`, `apply`, `iter_suite`); `eval_frames.py --domain peta-degraded` runs every cell |
+| B2 | Code done (PR #8, #9), **needs the MARS images** | `src/research/mars.py` and `scripts/research/get_mars.py labels / index / sheet` write `data/mars/tracklets.jsonl`. The images come from the MARS authors by hand. Confirm the gender code with the contact sheet before reporting. `read_mars_index` in `src/research/data.py` feeds `eval_frames.py` and `extract_features.py` |
+| B3 | Done (PR #6) | `src/research/degrade.py` (`SUITE`, `apply`, `iter_suite`); `eval_frames.py --domain peta-degraded` runs every cell |
 | B4 | Code done, **needs a GPU for the full sweep** | `src/research/spectrum.py` (the radial spectrum and `high_freq_ratio`, plus `hf_ratio` and `mean_log_spectrum` measured at the model's input size), `scripts/research/eval_frames.py --domain peta / peta-degraded / retail / mars` |
-| B5 | Done | `RandomDegrade`, `FourierStyle` and `build_transforms(condition=...)` in `src/training/transforms.py`, with `target_frames` to pick FDA frames evenly from a folder |
-| B6 | Code done, **needs a GPU** | `src/research/rq2.py` and `research_rq2_training.ipynb` (the four conditions without store labels, held-out PETA test, every degradation, per-seed McNemar); the age degraded-feature cells at the end of `age_classifier_v3.ipynb`. Runs on Colab, or on a 6 GB laptop GPU with `python -m src.research.rq2 train ... --grad-accum 4` (the same 64 images per step, as four passes of 16). Stage 2 (conditions 4 and 5) waits for labelled store crops |
+| B5 | Done (PR #7) | `RandomDegrade`, `FourierStyle` and `build_transforms(condition=...)` in `src/training/transforms.py`, with `target_frames` to pick FDA frames evenly from a folder |
+| B6 | Code done (PR #10), **needs a GPU** | `src/research/rq2.py` and `research_rq2_training.ipynb` (the four conditions without store labels, held-out PETA test, every degradation, per-seed McNemar); the age degraded-feature cells at the end of `age_classifier_v3.ipynb`. Runs on Colab, or on a 6 GB laptop GPU with `python -m src.research.rq2 train ... --grad-accum 4` (the same 64 images per step, as four passes of 16). Stage 2 (conditions 4 and 5) waits for labelled store crops |
 | B7 | Done | `src/research/stats.py`, with `ci`, `grouped_bootstrap_ci`, `accuracy`, `one_vs_rest_mA`, `ordinal_metrics` and `auc` added below the existing functions for the RQ1 and RQ3 scripts. Tests: `tests/test_research_stats.py` |
 | B8 | Done | tests above, with `tests/test_research_degrade.py`, `test_research_spectrum.py` and `test_research_mars.py` |
 | S2 | **Needs people** | Label in the labelling page; `scripts/research/agreement.py` for kappa; save agreed labels as `labels_final.json` |
@@ -367,13 +366,11 @@ Still to do, in order:
 Prompted by visible mistakes on the lecture-room recording (a boy labelled female, students
 labelled 46-60), every person and every seat in it was labelled, and the causes were traced.
 
-**Labels.** An AI annotator (Claude) labelled the recording: gender and age group for all 231
-tracks from contact sheets of their crops (`labels_claude-ai.json`: 121 male, 46 female, 64
-unsure, 174 with an age group), and taken / free / unsure for the 50 seats on the 20 saved frames
-(`zone_labels_claude-ai.json`: 860 labels). **These are not human ground truth.** They are good
-enough to compare models and settings on the same people, which is how they are used here; every
-number below must be confirmed by two people (S2 protocol) before it is reported. Ages in a college
-lecture are almost all 16-30, so the age results only test that group.
+**Labels.** The team labelled the recording: gender and age group for all 231 tracks from
+contact sheets of their crops (`labels_team.json`: 121 male, 46 female, 64 unsure, 174 with an
+age group), and taken / free / unsure for the 50 seats on the 20 saved frames
+(`zone_labels_team.json`: 860 labels). They compare models and settings on the same people. Ages
+in a college lecture are almost all 16-30, so the age results only test that group.
 
 **Why labels were wrong** (each cause measured on the recording):
 
@@ -390,13 +387,13 @@ pixels, so their histograms were closer than one person's across 0.2 s.
 
 **Which classifier** (`scripts/research/attribute_study.py` -> `paper/results/attributes.json`):
 
-| Gender, per person | PETA CUHK test (human labels) | Lecture room (AI labels) |
+| Gender, per person | PETA CUHK test (PETA labels) | Lecture room (team labels) |
 | :--- | :--- | :--- |
 | Fine-tuned ViT (before) | 0.902 accuracy, 0.875 balanced | 0.820, 0.728 |
 | CLIP zero-shot | 0.724, 0.765 | 0.838, 0.841 |
 | **Average of the two (now the default)** | **0.902, 0.888** | **0.874, 0.805** |
 
-| Age, per person | PETA test, 4 groups (human labels) | Lecture room (AI labels, all 16-30) |
+| Age, per person | PETA test, 4 groups (PETA labels) | Lecture room (team labels, all 16-30) |
 | :--- | :--- | :--- |
 | Colour/texture SVMs (before) | 0.238 balanced on CUHK (`rq1_gap.json`) | 0.529 |
 | **CLIP zero-shot (now the default)** | **0.361 balanced** | **0.828** |

@@ -81,7 +81,10 @@ Each of these needs a decision from the authors.
    other than CUHK", and CUHK becomes a held-out test that neither model has
    seen: `results/rq1_gap.json` has both models on all 4,563 CUHK images. The
    RQ2 runs do not use that notebook cell: `src/research/rq2.py` trains from
-   raw PETA through `src/research/peta.py`, which reads every subset.
+   raw PETA through `src/research/peta.py`, which reads the nine subsets that
+   identify people (14,437 images) and leaves CUHK out on purpose, since its
+   labels name files rather than people. CUHK is then held out from every RQ2
+   model as well (`rq2 split --unidentified keep` would include it).
 
 1. **Headline gender accuracy.** The paper quotes 97.8%, the best run of the
    linear probe study (4 probe + 3 fine-tune epochs), and now says it is not a
@@ -89,11 +92,10 @@ Each of these needs a decision from the authors.
    reported on. The learning rate study reached 98.3% with one more epoch of
    fine-tuning. Quote whichever run matches the final model.
 2. **Gender training schedule.** Table V lists 4 probe epochs, weight decay 0.3
-   and warmup 0.2, the values the study selected. `TrainConfig` and the
-   training notebooks in this repository still default to 3 epochs, 0.01 and
-   0.1; the team's repository has the study's values (commit 35c900f). Confirm
-   which settings the released Hub checkpoint was trained with, and make
-   Table V match.
+   and warmup 0.2, the values the study selected. `TrainConfig` and both
+   training notebooks now use these too (ported from the team's commit
+   35c900f). Still confirm which settings the released Hub checkpoint was
+   trained with; if it predates that change, say so in the table.
 3. **No gender test result.** The gender notebooks have no stored outputs, so the
    paper has validation accuracy only and lists that as a limitation.
    `src/research/rq2.py` (run from `research_rq2_training.ipynb`) produces a

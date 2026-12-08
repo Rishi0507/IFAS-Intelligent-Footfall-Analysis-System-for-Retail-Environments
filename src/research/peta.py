@@ -7,6 +7,13 @@ Each subset folder holds a Label.txt with one line per person,
 
 and that person's images are named `<pid>_*` or `<pid>.*` next to it.
 
+CUHK is the exception: its Label.txt names files, not people
+(`0606.png personalMale ...`), so its 4,563 images have no person id and cannot
+be kept on one side of an identity split. `parse_peta` leaves such images out
+by default and says how many it left out; `unidentified="keep"` makes each one
+its own person instead. Leaving CUHK out also keeps it a test set that no RQ2
+model trains on, as it is for the released models (RQ1).
+
 Two splits are built, both 9,500 / 1,900 / 7,600 in proportion:
 
 * `identity` (primary): every image of a person lands in the same split, so the
@@ -35,12 +42,19 @@ SPLIT_SIZES = {"train": 9500, "val": 1900, "test": 7600}
 IMAGE_EXTS = {".bmp", ".png", ".jpg", ".jpeg"}
 
 
-def parse_peta(root):
+def parse_peta(root, unidentified="exclude", stats=None):
     """Every labelled image under `root` (any depth), as dicts with
     image (path relative to root), subset, pid, gender ("male"/"female"/None),
-    age (one of the four groups or None). Sorted by image path."""
+    age (one of the four groups or None). Sorted by image path.
+
+    Images labelled by file name rather than by person (CUHK) are left out
+    when `unidentified` is "exclude" and kept, each as its own person, when it
+    is "keep". Pass a dict as `stats` to get how many were left out, per subset."""
+    if unidentified not in ("exclude", "keep"):
+        raise ValueError(f"unidentified must be 'exclude' or 'keep', not {unidentified!r}")
     root = Path(root)
     records = []
+    left_out = defaultdict(int)
     for label_file in sorted(root.rglob("Label.txt")):
         d = label_file.parent
         subset = d.parent.name if d.name.lower() == "archive" else d.name
@@ -56,10 +70,20 @@ def parse_peta(root):
             pid, tags = parts[0], set(parts[1:])
             gender = next((g for t, g in GENDER_TAGS.items() if t in tags), None)
             age = next((AGE_TAGS[t] for t in AGE_TAGS if t in tags), None)
-            for p in sorted(by_pid.get(pid, [])):
+            if Path(pid).suffix.lower() in IMAGE_EXTS:          # labels a file, not a person
+                if unidentified == "exclude" or not (d / pid).is_file():
+                    left_out[subset] += (d / pid).is_file()
+                    continue
+                images = [d / pid]
+            else:
+                images = sorted(by_pid.get(pid, []))
+            for p in images:
                 records.append({"image": p.relative_to(root).as_posix(), "subset": subset,
                                 "pid": pid, "gender": gender, "age": age})
     records.sort(key=lambda r: r["image"])
+    if stats is not None:
+        stats["unidentified_left_out"] = sum(left_out.values())
+        stats["unidentified_by_subset"] = dict(left_out)
     return records
 
 

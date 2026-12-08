@@ -97,25 +97,38 @@ def build_transforms(image_size=224, augment=True,
     proc = _get_proc(model_name)
     degrade = RandomDegrade(degrade_p) if "degrade" in condition else None
     fda = FourierStyle(fda_targets, fda_beta) if "fda" in condition else None
-    if augment:
-        def train_transform(pil_img):
-            if degrade is not None:
-                pil_img = degrade(pil_img)
-            if torch.rand(1).item() < 0.5:
-                pil_img = pil_img.transpose(Image.FLIP_LEFT_RIGHT)
-            from PIL import ImageEnhance
-            pil_img = ImageEnhance.Brightness(pil_img).enhance(0.9 + 0.1*torch.rand(1).item())
-            pil_img = ImageEnhance.Contrast(pil_img).enhance(0.9 + 0.1*torch.rand(1).item())
-            pil_img = ImageEnhance.Color(pil_img).enhance(0.9 + 0.1*torch.rand(1).item())
-            if fda is not None:
-                pil_img = fda(pil_img)
-            return _to_tensor(proc, pil_img)
-    else:
-        def train_transform(pil_img):
-            return _to_tensor(proc, pil_img)
-    def val_transform(pil_img):
-        return _to_tensor(proc, pil_img)
-    return train_transform, val_transform
+    train_transform = _Augment(proc, degrade, fda) if augment else _Plain(proc)
+    return train_transform, _Plain(proc)
+
+
+# Classes rather than closures: a DataLoader with workers pickles its dataset,
+# transforms included, when workers are spawned (Windows, macOS), and a function
+# defined inside build_transforms cannot be pickled.
+class _Plain:
+    def __init__(self, proc):
+        self.proc = proc
+
+    def __call__(self, pil_img):
+        return _to_tensor(self.proc, pil_img)
+
+
+class _Augment:
+    def __init__(self, proc, degrade=None, fda=None):
+        self.proc, self.degrade, self.fda = proc, degrade, fda
+
+    def __call__(self, pil_img):
+        from PIL import ImageEnhance
+        if self.degrade is not None:
+            pil_img = self.degrade(pil_img)
+        if torch.rand(1).item() < 0.5:
+            pil_img = pil_img.transpose(Image.FLIP_LEFT_RIGHT)
+        pil_img = ImageEnhance.Brightness(pil_img).enhance(0.9 + 0.1*torch.rand(1).item())
+        pil_img = ImageEnhance.Contrast(pil_img).enhance(0.9 + 0.1*torch.rand(1).item())
+        pil_img = ImageEnhance.Color(pil_img).enhance(0.9 + 0.1*torch.rand(1).item())
+        if self.fda is not None:
+            pil_img = self.fda(pil_img)
+        return _to_tensor(self.proc, pil_img)
+
 
 def _to_tensor(proc, pil_img):
     out = proc(images=pil_img, return_tensors="pt")

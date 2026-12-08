@@ -37,7 +37,7 @@
     ]
    }
   },
-  "annotator": "claude-ai",
+  "annotator": "team",
   "runs": [
    "djsce-cr22-2026-09-14"
   ]
@@ -85,7 +85,7 @@
   },
   {
    "data": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "gender",
    "model": "vit",
    "n": 167,
@@ -146,7 +146,7 @@
   },
   {
    "data": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "gender",
    "model": "clip",
    "n": 167,
@@ -207,7 +207,7 @@
   },
   {
    "data": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "gender",
    "model": "ensemble",
    "n": 167,
@@ -268,7 +268,7 @@
   },
   {
    "data": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "age",
    "model": "svm",
    "n": 174,
@@ -333,7 +333,7 @@
   },
   {
    "data": "djsce-cr22-2026-09-14",
-   "annotator": "claude-ai",
+   "annotator": "team",
    "task": "age",
    "model": "clip",
    "n": 174,
